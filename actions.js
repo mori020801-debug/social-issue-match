@@ -7,7 +7,9 @@ async function action(cmd){
  case 'rooms':return roomMenu();
  case 'new':{let room=(a||$('room').value).trim();if(!room)throw Error('授業ルーム名を入力してください');return openRoom(await create(room,Number($('cap')?.value||60)))}
  case 'open':return openRoom(a);
- case 'join':{if(live&&sharedGate()&&!solo&&!$('firstJoin')?.checked)throw Error('初参加の場合は確認欄を選んでください。参加済みの場合は先生に控えを見せてください。');let nick=$('nick').value.trim(),token=$('ticket')?.value.trim().toLowerCase()||'';if(!nick)throw Error('ニックネームを入力してください');if(sharedGate())await joinShared(sharedGate(),nick);else {if(!/^[a-f0-9]{16}$/.test(token))throw Error('参加券の16桁を確認してください');await join(token,nick)}if(solo&&session?.step<0)await sessionUpdate({step:0,end:now()+30000});student();return}
+ case 'join':{if(live&&sharedGate()&&!solo&&!$('firstJoin')?.checked)throw Error('初参加の場合は確認欄を選んでください。参加済みの場合は先生に控えを見せてください。');let nick=$('nick').value.trim(),token=$('ticket')?.value.trim().toLowerCase()||'';if(!nick)throw Error('ニックネームを入力してください');if(sharedGate())await joinShared(sharedGate(),nick);else {if(!/^[a-f0-9]{16}$/.test(token))throw Error('参加券の16桁を確認してください');await join(token,nick)}if(solo&&session?.step<0)await startAnswers();
+ if(live&&!draft){screen(pane('参加情報を読み込んでいます','<p>登録を受け付けました。授業の進行状況を確認しています。</p>'+btn('授業の進行状況を更新する','refresh')));return}
+ student();return}
  case 'refresh':await resync(true);return;
  case 'retryOpen':location.reload();return;
  case 'showSupport':{
@@ -37,7 +39,7 @@ async function action(cmd){
  case 'project':showQR();return;
  case 'reception':allowCollect();return sessionUpdate({open:!session.open});
  case 'durations':{allowCollect();let durations=O.steps.map((_,i)=>Number($('dur'+i).value));if(durations.some(n=>!Number.isInteger(n)||n<5||n>3600))throw Error('5〜3600秒で入力してください');let p=current(),obj={durations};if(p.i>=0&&p.i<7){let left=Math.max(0,p.left+(durations[p.i]-session.durations[p.i])*1000);Object.assign(obj,{step:p.i,end:now()+left,left})}return sessionUpdate(obj)}
- case 'start':allowCollect();if(session.step!==-1)throw Error('開始済みです');return sessionUpdate({step:0,end:now()+session.durations[0]*1000,paused:false});
+ case 'start':allowCollect();if(session.step!==-1)throw Error('開始済みです');return startAnswers();
  case 'next':allowCollect();return advance();
  case 'pause':{allowCollect();let p=current();if(p.i<0||p.i>6)throw Error('回答時間内に操作してください');return sessionUpdate({step:p.i,left:p.left,end:now()+p.left,paused:!session.paused})}
  case 'extend':{allowCollect();let p=current();if(p.i<0||p.i>6)throw Error('回答時間内に操作してください');let left=p.left+Number(a)*1000;return sessionUpdate({step:p.i,end:now()+left,left})}
@@ -63,7 +65,8 @@ async function action(cmd){
  case 'import':{let f=$('csvFile').files[0];if(!f||f.size>1024*1024)throw Error('1MB以下のUTF-8 CSVを選んでください');let rows=importAnswers(await f.text());if(!rows.length||rows.length>180)throw Error('1〜180人の回答を用意してください');offlineRows=rows;offlineTeams=null;offlinePage();return}
  case 'offlineMatch':{let s=settings();offlineTeams=arrange(offlineRows,s.size,s.weights,s.seed);offlinePage();return}
  }}
-async function advance(){let i=current().i+1;if(i>7)throw Error('最終ステップです');await sessionUpdate({step:i,end:now()+(session.durations[i]||0)*1000,paused:false,left:0})}
+function startAnswers(){return sessionUpdate({step:1,end:now()+session.durations[1]*1000,paused:false,left:0})}
+async function advance(){if(session.step<0)return startAnswers();let i=current().i+1;if(i>7)throw Error('最終ステップです');await sessionUpdate({step:i,end:now()+(session.durations[i]||0)*1000,paused:false,left:0})}
 async function main(){
  $('mode').textContent=offline?'オフライン予備ツール':live?'本番モード':params.has('view')?'デモ・架空データ専用':'CCCスタートアップ講座';
  if(offline){offlinePage();return}if(!params.has('view')){home();return}
@@ -85,7 +88,7 @@ async function main(){
  }
 
  if(!sharedGate()&&token&&token===localValue('SIM.join.'+live+sid)&&(live?user:sessionStorage.getItem('demo.uid'))){await join(token,'');return}
- screen(pane('授業に参加する','<p>関心や強みを授業のチーム編成に使います。教員は回答を確認できます。チームには共通項目だけを表示します。</p>'+(sharedGate()?'<h3>'+esc(roomNames[params.get('room')]||params.get('room')||'授業への参加')+'</h3><p>参加番号は自動で決まります。</p>':field('ticket','個別参加券（16桁）',token,'maxlength="16" autocomplete="off"'))+field('nick','ニックネーム（本名は不要です）','','maxlength="24"')+(live&&sharedGate()?'<p>参加済みの方は、同じブラウザの元のタブを開いてください。QRスキャナー・プライベートブラウズを閉じると、元の参加番号を確認できないことがあります。</p><label><input type="checkbox" id="firstJoin">この授業には初めて参加します</label>':'')+btn('授業に参加する','join','primary')));
+ screen(pane('授業に参加する','<p>関心や強みを授業のチーム編成に使います。教員は回答を確認できます。チームには共通項目だけを表示します。</p>'+(sharedGate()?'<h3>'+esc(roomNames[params.get('room')]||params.get('room')||'授業への参加')+'</h3>':field('ticket','個別参加券（16桁）',token,'maxlength="16" autocomplete="off"'))+field('nick','ニックネーム（本名は不要です）','','maxlength="24"')+(live&&sharedGate()?'<p>すでに参加した方は、元のタブを開いてください。見つからないときは再登録せず、先生にご相談ください。</p><label><input type="checkbox" id="firstJoin" checked>この授業には初めて参加します</label>':'')+btn('授業に参加する','join','primary')));
 }
 main().catch(e=>{screen(pane('接続の確認','<p>本番用の設定・授業URL・通信状態をご確認ください。</p>'+btn('同じ授業の参加情報を再確認','retryOpen')));message(e.message)});
 

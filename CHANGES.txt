@@ -1,17 +1,11 @@
-Social Issue Match Ver.2.1 更新ファイル一覧
-対象：公開版Ver.2.0からの更新。手順は docs/upgrade.html、変更理由・確認範囲は docs/tests.html。
+Social Issue Match Ver.2.2 更新ファイル一覧
 
-同じ場所に上書き
+同じ場所へ上書きするファイル
 .github/workflows/verify.yml
 CHANGES.txt
 README.md
 actions.js
 admin.js
-data/catalog.js
-data/issue-review.csv
-data/issues.json
-docs/developer.html
-docs/developer.md
 docs/guide.md
 docs/tests.html
 docs/tests.md
@@ -20,14 +14,11 @@ docs/upgrade.md
 guide.html
 index.html
 offline.html
-store.js
-tests/benchmark.csv
-tests/rules.mjs
+style.css
+tests/browser.py
+tests/live-browser.py
+tests/session.cjs
 ui.js
 
-新規追加
-firebase.test.json
-tests/catalog21.py
-tests/live-browser.py
-
-削除対象なし。config.js と firestore.rules は更新ZIPに含めません。firebase.test.json は架空プロジェクト用です。
+新規追加なし。削除なし。接続設定・権限ルールの変更なし。
+更新時は更新専用ZIPを使用してください。

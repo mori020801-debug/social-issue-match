@@ -46,23 +46,28 @@ firebase.initializeApp=function(...args){
     teacher.wait_for_selector('#dash');invite=teacher.evaluate('sharedURL()')
     cs=[context(),context()];students=[]
     for c in cs:
-        p=c.new_page();students.append(p);p.goto(invite);p.locator('#nick').fill('同名');p.locator('#firstJoin').check()
+        p=c.new_page();students.append(p);p.goto(invite);p.locator('#nick').fill('同名');assert p.locator('#firstJoin').is_checked()
         if len(students)==1:
             p.evaluate("()=>{window.realCalibrate=calibrate;calibrate=async()=>{throw Error('test clock unavailable')}}")
         click(p,'join')
-        expect(p.get_by_text('参加登録ができました',exact=True)).to_be_visible()
+        expect(p.get_by_text('参加登録が完了しました',exact=True)).to_be_visible()
+        assert p.locator('#nick').count()==0
+        expect(p.locator('main')).not_to_contain_text('参加番号')
     a,z=students
     a.evaluate('()=>{calibrate=window.realCalibrate}')
     expect(teacher.locator('#roster')).to_contain_text('同名の登録あり')
-    click(a,'refresh');click(a,'showSupport');code=a.locator('dialog strong').inner_text();click(a,'dismiss')
-    click(teacher,'start')
-    for p in students:expect(p.locator('#nick')).to_be_visible()
-    click(teacher,'next')
-    for p in students:expect(p.locator('#search')).to_be_visible()
+    click(a,'refresh');click(a,'showSupport');expect(a.locator('dialog')).to_contain_text('参加番号 '+str(a.evaluate('my.num')));code=a.locator('dialog strong').inner_text();click(a,'dismiss')
+    click(z,'showSupport');click(teacher,'start')
+    expect(z.locator('dialog')).not_to_be_visible()
+    for p in students:
+        expect(p.get_by_role('heading',name='社会課題の探索',exact=True)).to_be_visible()
+        assert p.locator('#nick,#search').count()==0 and p.locator('.category').count()==12
+        expect(p.locator('main')).not_to_contain_text('参加番号')
+    assert teacher.evaluate('listed().filter(p=>completed(p,0)).length')==2
     click(teacher,'pause')
     for p in students:expect(p.get_by_text('一時停止中',exact=True)).to_be_visible()
     left=a.evaluate('session.left');click(teacher,'extend:30');a.wait_for_function('session.left === '+str(left+30000));click(teacher,'pause')
-    a.locator('#search').fill('子どもの貧困');click(a,'issue:Q01');assert a.locator('dialog a').count()==0
+    click(a,'group:0');click(a,'issue:Q01');assert a.locator('dialog a').count()==0
     click(a,'pick:issues:Q01');click(a,'ready');a.wait_for_function("!dirty && my.issues.includes('Q01')")
     original=a.evaluate('my.num');a.close();a=cs[0].new_page();a.goto(invite);a.wait_for_function("typeof my!='undefined' && my?.issues.includes('Q01') && !!draft");assert a.evaluate('my.num')==original
     cs[0].set_offline(True);click(teacher,'next');cs[0].set_offline(False)
@@ -77,6 +82,10 @@ firebase.initializeApp=function(...args){
     teacher.locator('#supportCode').evaluate("n=>n.value=''");teacher.locator('#supportCode').fill(code);click(teacher,'findSupport');expect(teacher.locator('dialog')).to_contain_text('参加番号 '+str(original));click(teacher,'dismiss')
     teacher.locator('summary').filter(has_text='学生用URL・受付設定').click()
     click(teacher,'extra');expect(teacher.locator('#seatCapacity')).to_have_text('3')
+    late=context().new_page();late.goto(invite);late.locator('#nick').fill('遅刻テスト');click(late,'join')
+    expect(late.locator('[data-do="submit"]')).to_be_visible()
+    assert late.locator('#nick').count()==0 and late.evaluate('current().i')==6
+    click(teacher,'exclude:'+late.evaluate('key'))
     zid=z.evaluate('key');click(teacher,'exclude:'+zid);expect(teacher.locator('#liveProgress')).to_contain_text(' / 1人')
     click(teacher,'exclude:'+zid);expect(teacher.locator('#liveProgress')).to_contain_text(' / 2人')
     teacher.locator('#partial').check();expect(teacher.locator('#targetCount')).to_contain_text('編成対象 1人')
@@ -84,10 +93,10 @@ firebase.initializeApp=function(...args){
     click(teacher,'lock');click(teacher,'match');click(teacher,'publish')
     expect(a.get_by_text('1番テーブルへ')).to_be_visible()
     a.reload();expect(a.get_by_text('1番テーブルへ')).to_be_visible()
-    fresh=context().new_page();fresh.goto(invite);expect(fresh.locator('#firstJoin')).to_be_visible();assert fresh.locator('#firstJoin').is_checked() is False
+    fresh=context().new_page();fresh.goto(invite);expect(fresh.locator('#firstJoin')).to_be_visible();assert fresh.locator('#firstJoin').is_checked() is True
     # Destroy only the session's auth state in the original browser. Local marker must prevent allocation.
     a.evaluate('auth.signOut()');a.reload();expect(a.get_by_text('以前の参加記録があります',exact=True)).to_be_visible()
-    assert teacher.evaluate('listed().length')==2
+    assert teacher.evaluate('listed().length')==3
     click(teacher,'end')
     z.wait_for_function("session.stage === 'ended'")
     expect(z.get_by_text('先生に確認してください',exact=True)).to_be_visible()
