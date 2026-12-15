@@ -1,0 +1,42 @@
+let roomList=[],editing=false,offlineRows=[],offlineTeams=null;
+const roomNames={WED2:'水曜日2限',THU1:'木曜日1限',THU2:'木曜日2限'};
+const listed=()=>people.filter(p=>p.owner).sort((a,b)=>a.num-b.num);
+const options=(items,getLabel=x=>x)=>items.map(x=>'<option value="'+esc(x)+'">'+esc(getLabel(x))+'</option>').join('');
+async function roomMenu(){
+ stop();session=null;sid='';roomList=(await rooms()).sort((a,b)=>b.created-a.created);
+ screen(pane('授業ルーム','<p>同じ曜日・時限でも、実施回ごとに新しいセッションを作成します。</p>'+roomList.map(r=>'<div class="pickrow">'+btn((roomNames[r.room]||r.room)+'　'+new Date(r.created).toLocaleDateString('ja-JP')+'　'+r.id.slice(-5),'open:'+r.id)+'</div>').join(''))+pane('新しい授業を作成','<label>曜日・時限<input id="room" value="WED2" list="rooms" maxlength="40"></label><datalist id="rooms">'+options(Object.keys(roomNames))+'</datalist>'+btn('新規作成（参加券60枚）','new','primary')+Object.keys(roomNames).map(r=>btn(roomNames[r]+'を作成','new:'+r)).join(''))+(live?btn('ログアウト','logout'):''))
+}
+async function openRoom(id){stop();sid=id;session=null;people=[];plan=null;screen('<p>授業を読み込み中…</p>');await observe()}
+function matchControls(){let w=plan?.weights||[50,20,20,10];return '<div class="fields">'+field('size','チームの最大人数',plan?.size||6,'type="number" min="2" max="12"')+field('seed','再現用シード',plan?.seed??13,'type="number"')+'</div><div class="fields">'+['関心','強み・役割','アプローチ','価値観'].map((l,i)=>field('w'+i,l+'の重み',w[i],'type="number" min="0" max="100"')).join('')+'</div><p class="muted">重みは合計に対する比率です。授業用の仮設定です。</p>'}
+function settings(){let size=Number($('size').value),seed=Number($('seed').value),weights=[0,1,2,3].map(i=>Number($('w'+i).value));if(!Number.isInteger(size)||size<2||size>12||!Number.isInteger(seed)||weights.some(w=>!Number.isFinite(w)||w<0||w>100)||!weights.some(Boolean))throw Error('人数・シード・重みを確認してください');return {size,seed,weights}}
+function dashboard(){
+ if(!session)return;let u=url('student');
+ screen('<div id="dash"><div class="row"><h1>'+esc(roomNames[session.room]||session.room)+'</h1>'+btn('授業一覧','rooms')+'</div><small>セッション '+esc(sid)+'</small><div id="counts"></div>'+
+ pane('授業の進行','<div class="row"><strong id="phase"></strong><b id="clock"></b></div><p id="state"></p>'+btn('回答開始','start','primary')+btn('一時停止／再開','pause')+btn('＋30秒','extend:30')+btn('＋60秒','extend:60')+btn('次のステップ','next')+'<details><summary>各ステップの時間（秒）</summary><div class="fields">'+O.steps.map((n,i)=>field('dur'+i,n,session.durations[i],'type="number" min="5" max="3600"')).join('')+'</div>'+btn('時間設定を保存','durations')+'</details>')+
+ pane('参加受付',btn('受付を開く／閉じる','reception')+'<details><summary>学生用QR・個別参加券</summary>'+qr(u)+'<p class="wrap">'+link('学生用URLを開く',u)+'</p><input aria-label="学生用URL" readonly value="'+esc(u)+'">'+btn('個別参加券を印刷','tickets')+btn('予備の参加券を1枚追加','extra')+'<p>共通QRを掲示し、参加券を本人に1枚ずつ配ります。券の一覧は投影しないでください。</p></details>')+
+ pane('回答状況','<div id="dist"></div><details><summary>参加者・代理入力・個別対応</summary><div id="roster"></div>'+btn('代理登録','proxy')+'</details>')+
+ pane('チーム編成',btn('回答を締め切る','lock')+btn('回答を再開','unlock')+matchControls()+'<label><input type="checkbox" id="partial" '+(plan?.partial?'checked':'')+'>回答途中の学生も含める</label>'+btn('自動編成を実行','match','primary')+btn('シードを変えて再編成','rematch')+'<div id="teams"></div>'+btn('確認して確定・公開','publish','primary'))+
+ pane('データ管理',btn('回答CSV','answers')+btn('チームCSV','teamscsv')+btn('セッション終了','end')+btn('このセッションを削除','erase'))+
+ (!live?pane('デモ用の架空データ',field('fakeN','人数',60,'type="number" min="1" max="60"')+btn('架空の回答を追加','generate')):'')+'</div>');telemetry()
+}
+function telemetry(){
+ if(!$('dash')||!session)return;
+ let rows=listed(),sent=rows.filter(p=>p.submitted).length,started=rows.filter(p=>p.progress||p.issues.length||p.submitted).length;
+ $('counts').innerHTML='<div class="metrics">'+[['登録',rows.length],['回答中',started-sent],['完了',sent],['未回答',rows.length-started]].map(([l,n])=>'<div><small>'+l+'</small><b>'+n+'</b></div>').join('')+'</div><p>送信完了 '+(rows.length?Math.round(sent/rows.length*100):0)+'%</p>';
+ $('state').textContent=(session.open?'参加受付中':'受付終了')+' ／ '+({collect:'回答受付',locked:'編成確認中',published:'公開済み',ended:'終了'}[session.stage]);
+ let counts=new Map;rows.forEach(p=>p.issues.forEach(id=>counts.set(id,(counts.get(id)||0)+1)));
+ $('dist').innerHTML='<details><summary>分野・課題ごとの選択数と進捗</summary>'+[...new Set(ISSUES.map(x=>x.group))].map(g=>{let items=ISSUES.filter(x=>x.group===g&&counts.has(x.id));return '<p><b>'+g+'　'+items.reduce((s,x)=>s+counts.get(x.id),0)+'</b> '+items.map(x=>x.name+' '+counts.get(x.id)).join('、')+'</p>'}).join('')+O.steps.map((x,i)=>esc(x)+'到達 '+rows.filter(p=>p.progress>=i+1).length+'人').join(' ／ ')+'</details>';
+ $('roster').innerHTML=rows.map(p=>'<div class="pickrow">'+esc(p.num+' '+p.nick)+'　'+esc(p.excluded?'対象外':p.submitted?'送信済み':'回答途中')+btn('確認・代理修正','person:'+p.id)+btn(p.excluded?'復帰':'除外','exclude:'+p.id)+'</div>').join('');
+ $('teams').innerHTML=plan?teamHTML(plan.teams,people):'<p>編成案はまだありません。</p>';tickClock()
+}
+function teamHTML(ts,rows){
+ return ts.map((ids,i)=>{let m=ids.map(id=>rows.find(p=>p.id===id)).filter(Boolean),s=summary(m);let flags=m.filter(p=>mapped(p).issues.some(x=>catalog.has(x))&&!m.some(q=>q!==p&&interest(p,q,true)>=.34));
+ return '<article><h3>'+String(i+1).padStart(2,'0')+'番テーブル　'+m.length+'人</h3><p>'+m.map(p=>esc(p.num+' '+p.nick)).join(' ／ ')+'</p><p>'+esc(s.reason)+'</p><small>'+esc(s.theme)+'</small>'+(m.length<5||m.length>6?'<p class="warn">標準の5〜6人から外れています。</p>':'')+(flags.length?'<p class="warn">関心の接点を要確認　参加番号 '+flags.map(p=>esc(p.num)).join('、')+'</p>':'')+(m.length>2&&!m.some(p=>m.filter(q=>q!==p&&interest(p,q)>=.34).length>=(m.length-1)/2)?'<p class="warn">全体で話せるテーマを確認してください。</p>':'')+'<details><summary>一人ずつ希望の接点を確認</summary>'+m.map(p=>{let known=mapped(p).issues.slice(0,3).filter(x=>catalog.has(x));return '<p>参加番号 '+esc(p.num)+'　'+(known.length?known.map(id=>esc(catalog.get(id).name)+'（'+(m.some(q=>q!==p&&mapped(q).issues.includes(id))?'同じ課題あり':m.some(q=>q!==p&&mapped(q).issues.some(x=>related(id,x)>=.43))?'関連課題あり':'接点を要確認')+'）').join('、'):'未回答・自由記述など。本人と相談')+'</p>'}).join('')+'</details></article>'}).join('')+'<details><summary>学生の移動・交換</summary><label>移動する学生<select id="moveId">'+options(ts.flat(),id=>{let p=rows.find(x=>x.id===id);return p?p.num+' '+p.nick:id})+'</select></label><label>移動先テーブル<select id="target">'+options(ts.map((_,i)=>i+1))+'</select></label>'+btn('移動','move')+'<label>交換する相手<select id="swapId">'+options(ts.flat(),id=>rows.find(x=>x.id===id)?.num||'')+'</select></label>'+btn('交換','swap')+'</details>'
+}
+function offlinePage(){screen('<h1>予備のチーム編成</h1>'+pane('回答CSVを読み込む','<p>ファイルはこの端末内で処理します。回答の送信や結果配信は行いません。</p><input id="csvFile" type="file" accept=".csv,text/csv">'+btn('読み込む','import')+btn('CSVテンプレート','template')+btn('架空の60人で試す','offlineDemo')+'<p id="importCount">'+offlineRows.length+'人</p>')+pane('編成条件',matchControls()+btn('チーム編成','offlineMatch','primary'))+'<div id="offlineTeams">'+(offlineTeams?teamHTML(offlineTeams,offlineRows):'')+'</div>'+btn('結果CSVを保存','teamscsv'))}
+function allowCollect(){if(session.stage!=='collect')throw Error('先に回答を再開してください')}
+function allowPlan(){if(session.stage!=='locked')throw Error('回答を締め切ってから編成してください。公開済みの場合は回答を再開し、再度締め切ってください。')}
+function editPerson(p){
+ let dlg=$('dialog');dlg.innerHTML='<form method="dialog"><h2>参加番号 '+esc(p.num)+' の代理入力</h2><p>本人に確認して入力してください。複数の回答は | で区切ります。社会課題は課題名またはIDで入力できます。</p>'+field('pNick','ニックネーム',p.nick,'maxlength="24"')+Object.entries(labels).map(([k,l])=>field('p_'+k,l,Array.isArray(p[k])?p[k].join('|'):p[k])).join('')+'<label>自由記述と関連する既存課題<select id="pLinked"><option value="">関連づけなし</option>'+ISSUES.map(x=>'<option value="'+x.id+'" '+(p.linked===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label><input type="checkbox" id="pSent" '+(p.submitted?'checked':'')+'>本人が回答を確認済み</label>'+btn('保存','personSave:'+p.id,'primary')+btn('閉じる','dismiss')+'</form>';dlg.showModal()
+}
+

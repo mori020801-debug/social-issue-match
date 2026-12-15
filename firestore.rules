@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){ return request.auth != null; }
+  function admin(){ return signed() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid)); }
+  match /teachers/{id} { allow get: if signed() && request.auth.uid == id; }
+  match /clocks/{id} { allow read,write: if admin() && request.auth.uid == id; }
+  match /sessions/{s} {
+   function root(){ return get(/databases/$(database)/documents/sessions/$(s)).data; }
+   function member(){ return /databases/$(database)/documents/sessions/$(s)/members/$(request.auth.uid); }
+   function mine(k){ return signed() && exists(member()) && get(member()).data.slot == k; }
+   function open(){ return root().open && root().stage == 'collect'; }
+   allow get: if (signed() && exists(member())) || admin();
+   allow list,write: if admin();
+   match /members/{u} {
+    allow get: if admin() || (signed() && request.auth.uid == u);
+    allow list,delete: if admin();
+    allow create: if signed() && request.auth.uid == u && open()
+     && request.resource.data.keys().hasOnly(['slot','clock'])
+     && request.resource.data.slot is string && request.resource.data.slot.matches('[0-9a-f]{16}')
+     && request.resource.data.clock == request.time
+     && getAfter(/databases/$(database)/documents/sessions/$(s)/slots/$(request.resource.data.slot)).data.owner == u;
+    allow update: if signed() && request.auth.uid == u && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clock']) && request.resource.data.clock == request.time;
+   }
+   match /slots/{k} {
+    function short(v,n){ return v is string && v.size() <= n; }
+    function opt(v,n){return v is list && v.size()<=n && v.toSet().size()==v.size();}
+    function axis(v){return v is int && v>=0 && v<=5;}
+    function valid(d){return short(d.nick,24) && short(d.other,80) && short(d.willText,80) && short(d.canText,80)
+     && opt(d.issues,5) && opt(d.approach,3) && opt(d.value,5) && opt(d.will,3) && opt(d.can,3) && opt(d.role,2) && opt(d.tryRole,2)
+     && d.style is list && d.style.size()==5 && axis(d.style[0]) && axis(d.style[1]) && axis(d.style[2]) && axis(d.style[3]) && axis(d.style[4])
+     && d.submitted is bool && d.progress is int && d.progress>=0 && d.progress<=7
+     && vocabulary(d);
+    }
+    function vocabulary(d){return d.issues.hasOnly(["Q01", "Q02", "Q03", "Q04", "Q05", "Q06", "Q07", "Q08", "Q09", "Q10", "Q11", "Q12", "Q13", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q21", "Q22", "Q23", "Q24", "Q25", "Q26", "Q27", "Q28", "Q29", "Q30", "Q31", "Q32", "Q33", "Q34", "Q35", "Q36", "Q37", "Q38", "Q39", "Q40", "Q41", "Q42", "Q43", "Q44", "Q45", "Q46", "Q47", "Q48", "Q49", "Q50", "Q51", "Q52", "Q53", "Q54", "Q55", "Q56", "Q57", "Q58", "Q59", "Q60", "Q61", "Q62", "Q63", "Q64", "Q65", "Q66", "Q67", "Q68", "Q69", "Q70", "Q71", "Q72", "Q73", "Q74", "Q75", "Q76", "Q77", "Q78", "Q79", "Q80", "探索中", "その他"]) &&
+     d.approach.hasOnly(["直接支援", "情報発信・啓発", "調査・研究", "交流・居場所づくり", "イベント・体験", "寄付・資金調達", "制度・仕組みの改善", "商品・サービス開発", "趣味・文化・スポーツ", "人や組織をつなぐ", "まだわからない"]) &&
+     d.value.hasOnly(["慈愛", "貢献", "配慮", "有益", "寛大", "献身", "協調", "信頼", "受容", "寛容", "調和", "友情", "正義", "責任", "正直", "真実", "自治", "礼儀", "挑戦", "創造", "成長", "知識", "開放", "冒険", "達成", "柔軟", "現実", "合理", "安全", "愉楽", "まだわからない"]) &&
+     d.will.hasOnly(["スポーツ", "音楽", "料理", "読書", "旅行", "イラスト・芸術", "写真・動画", "ゲーム", "自然・アウトドア", "人との交流", "子どもと関わる", "動物と関わる", "ものづくり", "SNS・インターネット", "まだわからない", "その他"]) &&
+     d.can.hasOnly(["情報収集", "文章を書く", "アイデアを出す", "計画を立てる", "情報を整理する", "人の話を聞く", "人前で話す", "デザイン", "写真・動画制作", "デジタル機器の操作", "外国語", "人に教える", "細かい作業", "周囲に気を配る", "まだわからない", "その他"]) &&
+     d.role.hasOnly(["アイデアを生み出す", "調べる", "計画する", "整理する", "質問する", "つなぐ", "支える", "受け止める", "発信する", "実行する", "まだわからない"]) &&
+     d.tryRole.hasOnly(["アイデアを生み出す", "調べる", "計画する", "整理する", "質問する", "つなぐ", "支える", "受け止める", "発信する", "実行する", "まだわからない"]);}
+    allow get: if (signed() && resource.data.owner == request.auth.uid) || admin();
+    allow list,create,delete: if admin();
+    allow update: if (signed() && (
+     (resource.data.owner == '' && open() && request.resource.data.owner == request.auth.uid
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner','nick'])
+      && short(request.resource.data.nick,24) && getAfter(member()).data.slot == k)
+     || (resource.data.owner == request.auth.uid && !resource.data.excluded && root().stage == 'collect'
+      && !resource.data.submitted && valid(request.resource.data)
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick','issues','approach','value','will','can','role','tryRole','style','other','willText','canText','progress','submitted'])))) || admin();
+   }
+   match /results/{k} {allow get: if admin() || (mine(k) && root().stage=='published'); allow list,write: if admin();}
+   match /private/{k} {allow read,write: if admin();}
+  }
+ }
+}
