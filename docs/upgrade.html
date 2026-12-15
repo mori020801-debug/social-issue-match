@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Social Issue Match 2.1　更新手順</title>
+  <title>Social Issue Match 2.2　更新手順</title>
   <style>
     html {
       color: #1a1a1a;
@@ -170,9 +170,9 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">Social Issue Match 2.1　更新手順</h1>
+<h1 class="title">Social Issue Match 2.2　更新手順</h1>
 </header>
-<h1 id="social-issue-match-2.1-更新手順">Social Issue Match 2.1
+<h1 id="social-issue-match-2.2-更新手順">Social Issue Match 2.2
 更新手順</h1>
 <p>愛知淑徳大学 CCCスタートアップ講座 ｜ 2026年12月15日</p>
 <p>今回更新するのはGitHub
@@ -182,64 +182,66 @@ Pagesで配信するファイルです。現在の授業URL、Firebaseプロジ�
 <p><a
 href="https://github.com/mori020801-debug/social-issue-match">現在のGitHubリポジトリ</a>でブランチが
 main であることを確認します。「Code」→「Download
-ZIP」を選び「更新前2.0」としてPCに保管します。直前のコミット番号も控えてください。バックアップには設定済みの
+ZIP」を選び「更新前2.1」としてPCに保管します。直前のコミット番号も控えてください。バックアップには設定済みの
 config.js
 が入っています。必要な授業の回答・結果は教員画面からCSVで保存してください。授業データはFirestoreにあり、GitHubから保存したZIPには入りません。</p>
 <h2 id="検証用ブランチを作る">2　検証用ブランチを作る</h2>
-<p>リポジトリ左上の「main」をクリック。検索欄に v2.1-check
-と入力し、「Create branch v2.1-check from main」を選びます。ページ左上が
-v2.1-check に変わったことを確認します。Pagesの公開元は main
+<p>リポジトリ左上の「main」をクリック。検索欄に v2.2-check
+と入力し、「Create branch v2.2-check from main」を選びます。ページ左上が
+v2.2-check に変わったことを確認します。Pagesの公開元は main
 のままにします。</p>
 <h2
 id="更新専用zipの中身をアップロード">3　更新専用ZIPの中身をアップロード</h2>
-<p>Social-Issue-Match-v2.1-update.zip をPC上で展開します。GitHubの「Add
+<p>Social-Issue-Match-v2.2-update.zip をPC上で展開します。GitHubの「Add
 file」→「Upload
-files」で、index.html、store.js、data、docs、testsなどがリポジトリ最上位に重なるように、展開したフォルダーの<strong>中身</strong>をドラッグします。ZIP自体や、外側のフォルダーは入れません。「Commit
-changes」を選び、v2.1-check に保存します。追加・上書きするパスは
+files」で、index.html、ui.js、style.css、docs、testsなどがリポジトリ最上位に重なるように、展開したフォルダーの<strong>中身</strong>をドラッグします。ZIP自体や、外側のフォルダーは入れません。「Commit
+changes」を選び、v2.2-check に保存します。追加・上書きするパスは
 CHANGES.txt に記載しました。削除作業はありません。</p>
 <p><strong>設定済みの config.js はそのまま使います。</strong>
 更新専用ZIPには含まれません。保管用の全体ZIPには空の設定見本が入っています。全体ZIPを上書き更新に使うと、教員・学生の本番接続設定が消えるため、必ず更新専用ZIPを使ってください。</p>
 <h2
 id="隠しフォルダーと自動テストを確認">4　隠しフォルダーと自動テストを確認</h2>
-<p>v2.1-check で .github → workflows → verify.yml を開きます。branches
-に v2.1-check、runs-on に ubuntu-24.04 があり、末尾に live-browser.py
+<p>v2.2-check で .github → workflows → verify.yml を開きます。branches
+に v2.2-check、runs-on に ubuntu-24.04 があり、末尾に live-browser.py
 があるか確認します。異なる場合は鉛筆ボタンで開き、更新ZIP内の同名ファイルをテキストエディターで開いて全文を貼り、同じブランチにコミットします。ファイルがないときは「Add
 file」→「Create new file」で名前に .github/workflows/verify.yml
 と入力します。MacのFinderでは
 command＋shift＋ピリオド、Windowsのエクスプローラーでは「表示」→「表示」→「隠しファイル」でフォルダーを表示できます。</p>
 <p>リポジトリ上部の「Actions」→「Classroom app
-verification」で、<strong>v2.1-check
+verification」で、<strong>v2.2-check
 の最新コミット</strong>の表示が緑になるまで待ちます。verify
 ジョブを開くと、教材照合、編成、Firestore公式エミュレーター、デモ操作、2人の匿名認証を使うブラウザ試験の各結果が見られます。赤なら失敗した工程を開き、更新は保留してください。ワークフローを手動起動できる場合は「Run
-workflow」で v2.1-check
+workflow」で v2.2-check
 を選びます。表示されない場合は検証ブランチにもう一度変更をコミットすると
 push で起動します。</p>
 <h2 id="本番ブランチに統合">5　本番ブランチに統合</h2>
 <p>緑の結果を確認したら「Pull requests」→「New pull request」。base が
-main、compare が v2.1-check であることを確かめます。「Files changed」で
+main、compare が v2.2-check であることを確かめます。「Files changed」で
 config.js、firestore.rules、match.js に変更がないことを確認し、「Create
 pull request」→「Merge pull request」→「Confirm
 merge」。Pagesの配信が完了するまで待ち、現在のURLをPCで再読み込みします。左上に
-2.1
+2.2
 が出れば今回の画面です。古い表示の場合は別のタブでURLを開き直してください。学生端末のサイトデータを消すと参加情報を失うため、授業中のキャッシュ全消去は避けてください。</p>
 <h2
 id="授業前の通し確認テスト用ルーム">6　授業前の通し確認（テスト用ルーム）</h2>
 <ol type="1">
-<li>教員PCで TEST-21
-などの新しい授業を作り、学生役のスマートフォン2台で共通QRを開きます。iPhoneは通常のSafari、Androidは通常のChromeで同じタブを使います。別々の参加番号と「再参加の控え」を確認します。</li>
-<li>PCで「回答開始」。両方が自動でSTEP
-1へ進むか確認。「次のステップ」「一時停止／再開」「＋30秒」も試します。停止した端末では待機画面の「授業の進行状況を更新する」を押します。</li>
-<li>片方で課題を選び、関連課題を開き、「保存して待機」。一度ホームに戻る、通信を一時的に切る、復帰する、同じブラウザでQRを開き直す、の順に試します。番号と選択内容が同じで、教員の登録人数が増えないことを確認します。</li>
+<li>教員PCで TEST-22
+などの新しい授業を作り、学生役のスマートフォン2台で共通QRを開きます。iPhoneは通常のSafari、Androidは通常のChromeで同じタブを使います。ニックネーム入力と「授業に参加する」だけで待機画面に進みます。「再参加の控えを確認する」を開き、2台が別の番号であることを確認します。</li>
+<li>PCで「回答開始」。両方が追加操作なしでSTEP
+2「社会課題の探索」へ進み、ニックネーム入力欄が消えていることを確認。「次のステップ」「一時停止／再開」「＋30秒」も試します。停止した端末では待機画面の「授業の進行状況を更新する」を押します。</li>
+<li>12分野のカードから分野を開きます。検索欄がなく、「←
+分野一覧に戻る」で選択が保たれることを確認します。STEP
+6では縦画面で左右の説明と5つのボタンを確認します。片方で課題を選び、関連課題を開き、「保存して待機」。一度ホームに戻る、通信を一時的に切る、復帰する、同じブラウザでQRを開き直す、の順に試します。番号と選択内容が同じで、教員の登録人数が増えないことを確認します。</li>
 <li>一方だけ最終送信します。教員画面で「最終送信済み」「編成対象」が1人であることを確認します。他方を除外・復帰させ、完了率の分母を確認します。途中回答の追加はチェックを入れたときだけです。参加枠は「参加受付」→「学生用URL・受付設定」→「参加上限を1人追加」で最大90人まで増やせます。</li>
 <li>締め切って編成し、公開前に結果が見えないこと、公開後は対象の端末にテーブル番号が届き、同じブラウザで再アクセス後も確認できることを試します。本授業には別の新規ルームを使います。</li>
 </ol>
 <h2 id="困ったときの個別対応">困ったときの個別対応</h2>
 <p>同じブラウザで認証が残っていれば、QRを読み直しても同じ参加番号に戻ります。再参加の控えは登録後、学生の画面上部で表示し、本人がスクリーンショットに保存できます。撮影する内容は他人に共有しないよう案内します。</p>
 <p>別のブラウザやプライベートウィンドウの終了で認証を失ったときは、学生は新規登録せず教員に相談します。教員画面の「回答状況」→「参加者・代理入力・個別対応」で、教室で本人が提示した控えを入力し「元の参加記録を確認」。元の番号で代理入力でき、公開後は教員からテーブル番号を案内できます。新端末に以前の個人回答を移す操作はありません。控えも元のタブもない場合、ニックネームや番号だけでは既存回答を本人と結び付けられません。授業で確認できた範囲で新しい紙回答を受け付け、旧登録を特定できた場合だけ教員が除外します。公開前の編成対象と出席人数を照合してください。</p>
-<h2 id="に戻す">7　2.0に戻す</h2>
+<h2 id="に戻す">7　2.1に戻す</h2>
 <p>授業開始前に問題が残る場合は、マージしたPull
 requestを開き「Revert」から取り消し用のPull requestを作り、対象が main
-であることを確認してマージします。Pagesの完了後に左上の 2.0
+であることを確認してマージします。Pagesの完了後に左上の 2.1
 を確認します。「Revert」が使えない場合は、準備時に記録したコミットから復旧用ブランチを作り、担当者が内容を確認してください。公開中のファイルをまとめて削除する必要はありません。今回の更新ではFirestoreルール・データ形式・認証方式の移行がないため、ルールや教員アカウントの復旧操作は不要です。試験で入力・除外したデータはアプリを戻しても自動では巻き戻りません。授業中に切り戻す場合は、先に回答を確保し、開いているタブのバージョンを全員でそろえてください。</p>
 </body>
 </html>

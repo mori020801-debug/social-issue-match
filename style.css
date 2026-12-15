@@ -5,3 +5,13 @@ body{overflow-wrap:anywhere}main{padding-bottom:calc(36px + env(safe-area-inset-
 
 dialog:has(.qr)::backdrop{background:#f1f6ef}dialog:has(.qr){text-align:center}dialog .qr{margin:auto}article,button,input{max-width:100%}
 nav strong small{color:#dcebd9;font-size:.7em}#connection:not(:empty){padding:7px 12px;background:#fff3cb;color:#4d3c19}
+
+.backNav,.supportLink{background:transparent;border:0;text-decoration:underline;text-underline-offset:.2em;font-weight:normal;color:#225c44}
+.backNav{display:flex;padding:4px 10px;min-height:44px;margin:0 0 6px}
+.supportLink{font-size:.82rem;min-height:32px;margin:0 0 0 .5rem;padding:3px 6px}
+.axis{padding:12px;min-width:0}
+.axis .ends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;line-height:1.45;margin-bottom:8px}
+.ends span:last-child{text-align:right}
+.axis .scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.scale button{width:100%;min-width:0;min-height:44px;margin:0;padding:4px}
+.scale button[aria-pressed=true]{background:#195940;color:white;box-shadow:inset 0 0 0 2px #163e2d;font-weight:bold}

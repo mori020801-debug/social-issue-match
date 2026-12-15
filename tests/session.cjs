@@ -19,7 +19,7 @@ function client(view,id='',shared=storage()){
  await Promise.all(clients.map((c,i)=>c.run("joinShared('"+gate+"','学生"+i+"')")));
  t.run('refreshDemo()');assert.equal(t.run('listed().length'),60);await t.run("action('start')");clients.forEach(c=>c.run('refreshDemo()'));
  await t.run("action('extend:30')");await t.run("action('pause')");assert.ok(t.run('session.paused'));await t.run("action('pause')");
- await t.run("action('next')");clients.forEach(c=>c.run('refreshDemo()'));
+ assert.equal(t.run('current().i'),1);assert.equal(t.run('listed().filter(p=>completed(p,0)).length'),60);
  let c=clients[0];await c.run("action('ready')");t.run('refreshDemo()');assert.equal(t.run("listed().filter(p=>completed(p,1)).length"),1);await c.run("action('unwait')");t.run('refreshDemo()');assert.equal(t.run("listed().filter(p=>completed(p,1)).length"),0);
  await c.run("action('pick:issues:Q01')");let reload=client('student',id,c.shared);await reload.run("joinShared('"+gate+"','')");assert.equal(reload.run('draft.issues[0]'),'Q01');clients[0]=reload;
  for(let s=2;s<=6;s++){
