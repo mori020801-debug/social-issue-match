@@ -1,8 +1,6 @@
-# Social Issue Match 2.0
+# Social Issue Match 2.1
+愛知淑徳大学 CCCスタートアップ講座 第13回用。現在のサイトを更新する場合は **docs/upgrade.html** を開きます。授業当日の操作は **guide.html**、検証結果は **docs/tests.html** にあります。
 
-既存のGitHub Pages・Firebase Spark向けの更新版です。既存リポジトリの config.js はそのまま使います。配布物には config.js を含めていません。
+更新専用ZIPには設定済みの config.js は含まれません。全体ZIPの config.js は空の公開用Web設定見本です。復元時は学内で保管した運用中の config.js を使用してください。学生の回答や教員のパスワードは同梱していません。
 
-最初に **docs/upgrade.html** を開いてください。現行版のバックアップ、v2-checkブランチでの試験、新しいFirestoreルール、Pagesの更新の順に説明しています。**guide.html** は当日の操作ガイドです。
-
-報告は docs/tests.html、データ構造・計算・費用は docs/developer.html、課題を点検する表は data/issue-review.csv、関係ごとの理由は data/relations.csv です。
-通信が止まった場合は docs/paper.pdf と offline.html を利用できます。
+授業用教材は data/issues.json、教員点検用は data/issue-review.csv、課題間の関係は data/relations.json にあります。オフライン編成は offline.html、紙での回答は docs/paper.pdf を開きます。

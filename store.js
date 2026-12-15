@@ -2,20 +2,47 @@ const params=new URLSearchParams(location.search),live=params.get('mode')==='liv
 let sid=params.get('s')||'',key='',offset=0,db,auth,user,stops=[],session,people=[],my=null,uid='',plan=null;
 const now=()=>Date.now()+offset;
 const randomKey=(n=12)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('');
-const demoKey=id=>'SIM.demo.2.'+id, readLocal=(k,d=null)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d));
+const demoKey=id=>'SIM.demo.2.'+id;
+function localValue(k){try{return localStorage.getItem(k)}catch{return null}}
+function readLocal(k,d=null){try{return JSON.parse(localValue(k)||JSON.stringify(d))}catch{return d}}
+function remember(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}
 function initial(room){return {room,open:true,stage:'collect',step:-1,end:0,paused:false,left:0,durations:[...O.seconds],created:Date.now()}}
 function path(col,id){let root=db.collection('sessions').doc(sid);return col?root.collection(col).doc(id):root}
 function demo(){return readLocal(demoKey(sid))}
 function mutate(fn){let d=demo();if(!d)throw Error('授業が見つかりません');fn(d);localStorage.setItem(demoKey(sid),JSON.stringify(d));refreshDemo()}
 function refreshDemo(){if(live||!sid)return;let d=demo();if(!d)return;let old=session;session=d.s;people=teacher?Object.values(d.p):[];my=key?d.p[key]:null;plan=teacher?d.plan:null;if(!teacher&&draft&&old&&JSON.stringify(old)!==JSON.stringify(session))commitTransition();onData();if(!teacher&&draft&&JSON.stringify(old)!==JSON.stringify(session))student()}
-function watch(ref,fn){stops.push(ref.onSnapshot({includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites)return;if(s.metadata.fromCache){if($('connection'))$('connection').textContent='接続を確認中です。表示は前回同期時の状態です。';return}if($('connection'))$('connection').textContent='';fn(s)},err=>message('同期できません。接続・参加資格を確認してください。 '+err.code)))}
-function stop(){stops.splice(0).forEach(f=>f())}
+let watchGeneration=0, failedStreams=new Set();
+function connectionNote(text){
+ const node=$('connection');if(!node)return;
+ node.innerHTML=esc(text)+(text&&!teacher&&key?btn('授業の進行状況を更新する','refresh'):'');
+}
+function watch(ref,fn){
+ const generation=watchGeneration,stream=ref.path;
+ stops.push(ref.onSnapshot({includeMetadataChanges:true},snap=>{
+  if(generation!==watchGeneration||snap.metadata.hasPendingWrites)return;
+  if(snap.metadata.fromCache){failedStreams.add(stream);connectionNote('通信を確認しています。前回の同期内容を表示しています。');return}
+  failedStreams.delete(stream);
+  if(!failedStreams.size)connectionNote('');
+  fn(snap);
+ },err=>{
+  if(generation!==watchGeneration)return;
+  failedStreams.add(stream);
+  connectionNote('同期が止まりました。通信が戻ったら更新してください。参加番号が変わったときは先生にお知らせください。 '+err.code);
+ }));
+}
+function stop(){watchGeneration++;failedStreams.clear();stops.splice(0).forEach(f=>f())}
 async function loadCloud(){
  if(!window.FIREBASE_CONFIG)await new Promise((ok,no)=>{let script=document.createElement('script');script.src='config.js';script.onload=ok;script.onerror=()=>no(Error('公開済みのconfig.jsを確認してください'));document.head.append(script)});
  if(!window.FIREBASE_CONFIG?.projectId)throw Error('本番設定が必要です。教員用マニュアルの初期設定を確認してください。');
  for(let mod of ['app','auth','firestore'])await new Promise((ok,no)=>{let s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.14.1/firebase-'+mod+'-compat.js';s.onload=ok;s.onerror=()=>no(Error('Firebaseに接続できません'));document.head.append(s)});
  firebase.initializeApp(window.FIREBASE_CONFIG);db=firebase.firestore();auth=firebase.auth();
- await new Promise(ok=>{let unsub=auth.onAuthStateChanged(u=>{user=u;unsub();ok()})});
+ await new Promise(ok=>{auth.onAuthStateChanged(u=>{
+  user=u;
+  if(!teacher&&key&&uid&&u?.uid!==uid){stop();my=null;session=null;draft=null;key='';clearTimeout(saveTimer);
+   if($('dialog')?.open)$('dialog').close();
+   screen(pane('参加情報を確認してください','元のブラウザで開くか、先生に再参加の控えを見せてください。'+btn('参加情報を再確認','retryOpen')))}
+  ok()
+ })});
 }
 async function calibrate(){
  if(!live)return;let ref=teacher?db.collection('clocks').doc(uid):path('members',uid);
@@ -44,9 +71,12 @@ async function sessionUpdate(obj){
 }
 async function observe(){
  stop();if(!live){refreshDemo();return}
- watch(path(),s=>{let previous=session;session=s.data();if(!session){stop();screen(pane('授業は終了しました',''));return}if(!teacher&&my&&draft&&previous)commitTransition();onData();if(!teacher&&my&&draft)student()});
+ watch(path(),s=>{let previous=session;session=s.data();if(!session){stop();screen(pane('授業は終了しました',''));return}if(!teacher&&my&&draft&&previous)commitTransition();onData();
+ if(!teacher&&my&&draft&&(!previous||['stage','step','paused','end','left'].some(k=>previous[k]!==session[k])))student()});
  if(teacher){watch(path().collection('slots'),q=>{people=q.docs.map(d=>d.data());onData()});watch(path('private','plan'),s=>{plan=s.exists?{...s.data(),teams:s.data().teams.map(t=>t.ids)}:null;onData()})}
- else watch(path('slots',key),s=>{my=s.data();onData()});
+ else watch(path('slots',key),s=>{const prev=my;my=s.data();onData();
+ if(my&&draft&&prev&&(prev.excluded!==my.excluded||prev.submitted!==my.submitted))student()
+ });
 }
 function free(invite){return path('invites',invite).collection('free')}
 function sharedURL(){return url('student')+(session.format===2?'&room='+encodeURIComponent(session.room)+'#join-'+session.invite:'')}
@@ -61,6 +91,7 @@ async function joinShared(invite,nick){
   const existing=await member.get({source:'server'});
   if(existing.exists)slot=existing.data().slot;
   else{
+   if(localValue('SIM.join.'+live+sid))throw Error('この端末に以前の登録があります。先生に再参加の控えを見せてください。');
    for(let attempt=0;attempt<16&&!slot;attempt++){
     if(!nick.trim())throw Error('ニックネームを入力して再参加してください');
     const pool=free(invite).orderBy(firebase.firestore.FieldPath.documentId());
@@ -86,7 +117,7 @@ async function joinShared(invite,nick){
    let p=Object.values(d.p).find(p=>!p.owner);if(!p)throw Error('参加上限に達しました');slot=p.id;Object.assign(p,{owner:uid,nick});
   })
  }
- key=slot;localStorage.setItem('SIM.join.'+live+sid,key);await calibrate();await observe()
+ key=slot;remember('SIM.join.'+live+sid,key);await observe();if(live)calibrate().catch(()=>{connectionNote('時刻補正を再試行できます。進行の同期は続けています。')})
 }
 async function join(token,nick){
  if(!sid||!token)throw Error('授業URLと個別参加券を確認してください');
@@ -96,7 +127,7 @@ async function join(token,nick){
  if(m.exists){if(m.data().slot!==token)throw Error('このブラウザでは別の参加券を使用済みです')}
  else{let b=db.batch();b.update(path('slots',token),{owner:uid,nick});b.set(ref,{slot:token,clock:firebase.firestore.FieldValue.serverTimestamp()});await b.commit()}
  }else{let p=demo()?.p[token];if(!p||(!p.owner&&!demo().s.open))throw Error('参加券または受付状態を確認してください');uid=sessionStorage.getItem('demo.uid')||randomKey();sessionStorage.setItem('demo.uid',uid);if(p.owner&&p.owner!==uid)throw Error('使用済みの参加券です');mutate(d=>Object.assign(d.p[token],{owner:uid,nick:nick||p.nick}))}
- key=token;localStorage.setItem('SIM.join.'+live+sid,key);await calibrate();await observe()
+ key=token;remember('SIM.join.'+live+sid,key);await observe();if(live)calibrate().catch(()=>{connectionNote('時刻補正を再試行できます。進行の同期は続けています。')})
 }
 async function patchPerson(id,obj){if(live&&obj.owner==='proxy'&&session.format===2){
  await db.runTransaction(async tx=>{const ref=path('slots',id),snap=await tx.get(ref);
@@ -131,3 +162,17 @@ async function erase(){
  await path().delete()
 }
 
+
+// In a locked room, changing the roster invalidates the unpublished plan atomically.
+async function toggleExcluded(id){
+ const expected=people.find(p=>p.id===id);if(!expected)throw Error('参加記録を確認してください');
+ if(!['locked','collect'].includes(session.stage))throw Error('公開済みです。必要な場合は回答を再開してください');
+ if(live){
+  await db.runTransaction(async tx=>{
+   const root=await tx.get(path()),ref=path('slots',id),row=await tx.get(ref);
+   if(!['collect','locked'].includes(root.data().stage)||row.data().excluded!==expected.excluded)throw Error('参加状況が変わりました。画面を確認してください');
+   tx.update(ref,{excluded:!expected.excluded});
+   if(root.data().stage==='locked'){tx.delete(path('private','plan'));tx.update(path(),{round:randomKey()})}
+  });
+ }else mutate(d=>{d.p[id].excluded=!expected.excluded;if(d.s.stage==='locked'){d.plan=null;d.s.round=randomKey()}});
+}

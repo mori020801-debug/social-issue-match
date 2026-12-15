@@ -1,4 +1,4 @@
-# Ver.2.0 開発説明
+# Ver.2.1 開発説明
 
 ## 参加登録と旧授業
 
@@ -41,3 +41,12 @@ Firestoreの無料枠は読取50,000件/日、書込20,000件/日、削除20,000
 課題の説明はdata/issues.json、関係と理由はdata/relations.jsonを編集。python build.pyで学生・教員・予備ツール用のdata/catalog.jsを再生成する。data/issue-review.csvは改修時点の点検用写し。選択肢はoptions.js、ルール側の語彙とForms用資料も合わせる。旧IDは再利用しない。
 
 ルートで node tests/matching.cjs、node tests/session.cjs、node tests/admission.cjs、node tests/rules-offline.cjs。公式試験はNode 22、Java 21を用意し、testsでnpm installとnpm run rules。画面試験はルートをポート8765で配信し、Python版PlaywrightのChromiumをインストールして python tests/browser.py。いずれも架空データを使う。GitHubでの実行方法は更新手順書を参照。
+
+## Ver.2.1 の同期と本人確認
+学生は授業文書と本人の回答文書を購読する。サーバー確定値を優先し、キャッシュ受信と未確定の書き込みを区別する。監視の付け替えには世代番号を使い、古い監視から遅れて届く通知を破棄する。時刻補正を初期表示と監視開始の前提から外した。復帰・オンライン復旧・手動更新時に購読を張り直す。自動の画面復帰は10秒以内の重複を抑え、時刻再補正は90秒を超えた場合に行う。カウントダウンは端末内で計算する。毎秒のデータベース照会は追加していない。
+
+同じ授業と匿名UIDの会員文書があれば既存slotを使用する。端末の以前の参加記録と認証が食い違うときは新規割当を止める。保存領域が使えない場合、ローカル下書きを復旧できないためその旨を表示する。認証喪失時にはアクセス権限を譲渡しない。学生本人と教員だけが知り得るUIDとセッションIDからSHA-256の先頭96ビットを教員照合用に表示する。控えは特定の授業だけで使用できる。教員側でメモリー上の登録者に対して同じ計算を行い、教室で提示された控えと照合する。合致しても新端末に元の学生の資格を付与しない。控えの保存や照合に追加のFirestore書き込みは発生しない。
+
+上記の約37,000〜40,000読取は2.0の仮定に基づく概算。追加の再同期1回につき授業1文書＋本人1文書を読み直すと仮定すると、180人が各1回で約360読取。公開後は結果の読取、90秒経過時は時刻補正の読書各1、権限判定の依存参照、通信再試行などが加わる。読み取りの実消費はFirebaseコンソールで確認する。[Firestoreの課金単位](https://firebase.google.com/docs/firestore/pricing) ／ [認証状態の保存](https://firebase.google.com/docs/auth/web/auth-state-persistence)
+
+公式の統合試験は firebase.test.json を指定し、demo-social-issue-match の Auth と Firestore だけを起動する。ブラウザで使用するFirebase SDKは試験用依存に同梱された10.14.1。アプリ本体にエミュレーター接続先を持たせていない。アクセス権限試験は tests/rules.mjs、2人の学生と教員の操作は tests/live-browser.py、教材照合は tests/catalog21.py を参照。

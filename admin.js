@@ -1,6 +1,13 @@
 let roomList=[],editing=false,offlineRows=[],offlineTeams=null;
 const roomNames={WED2:'水曜日2限',THU1:'木曜日1限',THU2:'木曜日2限'};
 const listed=()=>people.filter(p=>p.owner).sort((a,b)=>a.num-b.num);
+function answered(p){
+ return Boolean(p.submitted||['issues','approach','value','will','can','role','tryRole'].some(k=>p[k]?.length)
+  ||p.style?.some(Boolean)||p.other||p.canText||p.willText||p.states?.slice(1).some(v=>['ready','saved','editing'].includes(v)));
+}
+function targets(partial){return listed().filter(p=>!p.excluded&&(p.submitted||partial&&answered(p)))}
+function targetCount(){const out=$('targetCount');if(!out)return;const n=targets(!!$('partial')?.checked).length;out.textContent='編成対象 '+n+'人 ／ 対象外 '+(listed().length-n)+'人（登録のみ・除外中を含む）'}
+document.addEventListener('change',e=>{if(e.target.id==='partial')targetCount()});
 const options=(items,getLabel=x=>x)=>items.map(x=>'<option value="'+esc(x)+'">'+esc(getLabel(x))+'</option>').join('');
 async function roomMenu(){
  stop();session=null;sid='';roomList=(await rooms()).sort((a,b)=>b.created-a.created);
@@ -13,20 +20,20 @@ function dashboard(){
  if(!session)return;let u=sharedURL();
  screen('<div id="dash"><div class="row"><h1>'+esc(roomNames[session.room]||session.room)+'</h1>'+btn('授業一覧','rooms')+'</div><small>セッション '+esc(sid)+'</small><div id="counts"></div>'+
  pane('授業の進行','<div class="row"><strong id="phase"></strong><b id="clock"></b></div><div id="liveProgress"></div><p id="state"></p>'+btn('回答開始','start','primary')+btn('一時停止／再開','pause')+btn('＋30秒','extend:30')+btn('＋60秒','extend:60')+btn('次のステップ','next')+'<details><summary>各ステップの時間（秒）</summary><div class="fields">'+O.steps.map((n,i)=>field('dur'+i,n,session.durations[i],'type="number" min="5" max="3600"')).join('')+'</div>'+btn('時間設定を保存','durations')+'</details>')+
- pane('参加受付',btn('受付を開く／閉じる','reception')+btn('QRだけを大きく表示','project')+'<details><summary>学生用URL・受付設定</summary>'+qr(u)+link('学生用URLを開く',u)+'<input readonly aria-label="学生用URL" value="'+esc(u)+'">'+(session.format===2?'<p>参加番号を自動発行します。現在の上限 '+esc(session.nextNum-1)+'人</p>':btn('個別参加券を印刷','tickets'))+btn('参加上限を1人追加','extra')+'</details>')+
- pane('回答状況','<div id="perStep"></div><div id="dist"></div><details><summary>参加者・代理入力・個別対応</summary><div id="roster"></div>'+btn('代理登録','proxy')+'</details>')+
- pane('チーム編成',btn('回答を締め切る','lock')+btn('回答を再開','unlock')+matchControls()+'<label><input type="checkbox" id="partial" '+(plan?.partial?'checked':'')+'>回答途中の学生も含める</label>'+btn('自動編成を実行','match','primary')+btn('シードを変えて再編成','rematch')+'<div id="teams"></div>'+btn('確認して確定・公開','publish','primary'))+
+ pane('参加受付',btn('受付を開く／閉じる','reception')+btn('QRだけを大きく表示','project')+'<details><summary>学生用URL・受付設定</summary>'+qr(u)+link('学生用URLを開く',u)+'<input readonly aria-label="学生用URL" value="'+esc(u)+'">'+(session.format===2?'<p>参加番号を自動発行します。現在の上限 <span id="seatCapacity">'+esc(session.nextNum-1)+'</span>人</p>':btn('個別参加券を印刷','tickets'))+btn('参加上限を1人追加','extra')+'</details>')+
+ pane('回答状況','<div id="perStep"></div><div id="dist"></div><details><summary>参加者・代理入力・個別対応</summary><div id="roster"></div>'+btn('代理登録','proxy')+(live?field('supportCode','再参加の控え（本人が教室で提示）','','autocomplete="off" maxlength="32"')+btn('元の参加記録を確認','findSupport'):'')+'</details>')+
+ pane('チーム編成',btn('回答を締め切る','lock')+btn('回答を再開','unlock')+matchControls()+'<label><input type="checkbox" id="partial" '+(plan?.partial?'checked':'')+'>回答途中の学生も含める（登録のみは対象外）</label><p id="targetCount" aria-live="polite"></p>'+btn('自動編成を実行','match','primary')+btn('シードを変えて再編成','rematch')+'<div id="teams"></div>'+btn('確認して確定・公開','publish','primary'))+
  pane('データ管理',btn('回答CSV','answers')+btn('チームCSV','teamscsv')+btn('セッション終了','end')+btn('このセッションを削除','erase'))+
  (!live?pane('デモ用の架空データ',field('fakeN','人数',60,'type="number" min="1" max="60"')+btn('架空の回答を追加','generate')):'')+'</div>');telemetry()
 }
 function telemetry(){
  if(!$('dash')||!session)return;
- updateProgress();let rows=listed().filter(p=>!p.excluded),sent=rows.filter(p=>p.submitted).length,started=rows.filter(p=>p.progress||p.issues.length||p.submitted).length;
- $('counts').innerHTML='<div class="metrics">'+[['登録',rows.length],['回答中',started-sent],['完了',sent],['未回答',rows.length-started]].map(([l,n])=>'<div><small>'+l+'</small><b>'+n+'</b></div>').join('')+'</div><p>送信完了 '+(rows.length?Math.round(sent/rows.length*100):0)+'%</p>';
+ targetCount();if($('seatCapacity'))$('seatCapacity').textContent=session.nextNum-1;updateProgress();let rows=listed().filter(p=>!p.excluded),sent=rows.filter(p=>p.submitted).length,started=rows.filter(answered).length;
+ $('counts').innerHTML='<div class="metrics">'+[['登録総数',listed().length],['回答中',started-sent],['最終送信済み',sent],['登録のみ',rows.length-started]].map(([l,n])=>'<div><small>'+l+'</small><b>'+n+'</b></div>').join('')+'</div><p>除外中 '+(listed().length-rows.length)+'人 ／ 集計対象 '+rows.length+'人 ／ 送信完了 '+(rows.length?Math.round(sent/rows.length*100):0)+'%</p>';
  $('state').textContent=(session.open?'参加受付中':'受付終了')+' ／ '+({collect:'回答受付',locked:'編成確認中',published:'公開済み',ended:'終了'}[session.stage]);
  let counts=new Map;rows.forEach(p=>p.issues.forEach(id=>counts.set(id,(counts.get(id)||0)+1)));
  $('dist').innerHTML='<details><summary>分野・課題ごとの選択数と進捗</summary>'+[...new Set(ISSUES.map(x=>x.group))].map(g=>{let items=ISSUES.filter(x=>x.group===g&&counts.has(x.id));return '<p><b>'+g+'　'+items.reduce((s,x)=>s+counts.get(x.id),0)+'</b> '+items.map(x=>x.name+' '+counts.get(x.id)).join('、')+'</p>'}).join('')+O.steps.map((x,i)=>esc(x)+'通過 '+rows.filter(p=>p.progress>=i+1).length+'人').join(' ／ ')+'</details>';
- $('roster').innerHTML=listed().map(p=>'<div class="pickrow">'+esc(p.num+' '+p.nick)+'　'+esc(statusLine(p))+'　'+esc(p.excluded?'対象外':p.submitted?'送信済み':'回答途中')+btn('確認・代理修正','person:'+p.id)+btn(p.supported?'対応完了':'個別対応中にする','support:'+p.id)+btn(p.excluded?'復帰':'除外','exclude:'+p.id)+'</div>').join('');
+ $('roster').innerHTML=listed().map(p=>'<div class="pickrow">'+esc(p.num+' '+p.nick)+'　'+esc(statusLine(p))+'　'+esc(p.excluded?'対象外':p.submitted?'送信済み':answered(p)?'回答途中':'登録のみ')+(listed().some(q=>q.id!==p.id&&p.nick&&p.nick===q.nick)?'　同名の登録あり（本人確認）':'')+btn('確認・代理修正','person:'+p.id)+btn(p.supported?'対応完了':'個別対応中にする','support:'+p.id)+btn(p.excluded?'復帰':'除外','exclude:'+p.id)+'</div>').join('');
  $('teams').innerHTML=plan?teamHTML(plan.teams,people):'<p>編成案はまだありません。</p>';tickClock()
 }
 function teamHTML(ts,rows){
@@ -48,7 +55,7 @@ function showQR(){
 }
 function completed(p,i){return i===6?p.submitted:p.states?.[i]==='ready'}
 function statusLine(p){
- if(p.excluded)return '編成対象外';let states=p.states||[],names={new:'未回答',editing:'回答中',saved:'途中保存',ready:'完了・待機',timeout:'時間終了／進行',skipped:'未参加'};
+ let states=p.states||[],names={new:'未回答',editing:'回答中',saved:'途中保存',ready:'完了・待機',timeout:'時間終了／進行',skipped:'未参加'};
  const last=typeof p.updated==='number'?p.updated:p.updated?.toMillis?.();
  return (p.supported?'教員が個別対応　':'')+O.steps.map((_,i)=>(i+1)+' '+(i===6&&p.submitted?'送信済':names[states[i]]||(session.format===2?'未回答':'未記録'))).join(' ／ ')+'　最終同期 '+(last?new Date(last).toLocaleTimeString('ja-JP'):'不明')
 }

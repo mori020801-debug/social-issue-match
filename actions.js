@@ -7,8 +7,19 @@ async function action(cmd){
  case 'rooms':return roomMenu();
  case 'new':{let room=(a||$('room').value).trim();if(!room)throw Error('授業ルーム名を入力してください');return openRoom(await create(room,Number($('cap')?.value||60)))}
  case 'open':return openRoom(a);
- case 'join':{let nick=$('nick').value.trim(),token=$('ticket')?.value.trim().toLowerCase()||'';if(!nick)throw Error('ニックネームを入力してください');if(sharedGate())await joinShared(sharedGate(),nick);else {if(!/^[a-f0-9]{16}$/.test(token))throw Error('参加券の16桁を確認してください');await join(token,nick)}if(solo&&session.step<0)await sessionUpdate({step:0,end:now()+30000});student();return}
- case 'refresh':await observe();onData();return;
+ case 'join':{if(live&&sharedGate()&&!solo&&!$('firstJoin')?.checked)throw Error('初参加の場合は確認欄を選んでください。参加済みの場合は先生に控えを見せてください。');let nick=$('nick').value.trim(),token=$('ticket')?.value.trim().toLowerCase()||'';if(!nick)throw Error('ニックネームを入力してください');if(sharedGate())await joinShared(sharedGate(),nick);else {if(!/^[a-f0-9]{16}$/.test(token))throw Error('参加券の16桁を確認してください');await join(token,nick)}if(solo&&session?.step<0)await sessionUpdate({step:0,end:now()+30000});student();return}
+ case 'refresh':await resync(true);return;
+ case 'retryOpen':location.reload();return;
+ case 'showSupport':{
+  const code=await supportCode(uid),d=$('dialog');d.innerHTML='<h2>再参加の控え</h2><p>参加番号 '+esc(my.num)+'。この画面をスクリーンショットで保存してください。別のブラウザで参加情報を失った場合は、教室で先生だけに見せてください。</p><p><strong>'+esc(code.match(/.{4}/g).join('-'))+'</strong></p>'+btn('閉じる','dismiss');d.showModal();return}
+ case 'findSupport':{
+  const code=$('supportCode').value.trim().replace(/[-\s]/g,'').toLowerCase();
+  if(!/^[a-f0-9]{24}$/.test(code))throw Error('控えの24桁を確認してください');
+  const verified=await Promise.all(listed().filter(p=>p.owner!=='proxy').map(async p=>(await supportCode(p.owner))===code?p:null));
+  const p=verified.find(Boolean);if(!p)throw Error('この授業では該当する控えがありません');
+  $('supportCode').value='';let table=plan?.teams?.findIndex(t=>t.includes(p.id));
+  let d=$('dialog');d.innerHTML='<h2>参加記録を確認しました</h2><p>参加番号 '+esc(p.num)+'　'+esc(p.nick)+'</p><p>'+esc(statusLine(p))+'</p>'+(session.stage==='published'&&table>=0?'<p>'+esc(table+1)+'番テーブルに案内してください。</p>':'')+(session.stage==='collect'?btn('この番号の回答を代理入力','supportEdit:'+p.id):'')+btn('閉じる','dismiss');d.showModal();return}
+ case 'supportEdit':$('dialog').close();allowCollect();editPerson(people.find(p=>p.id===a));return;
  case 'allGroups':group='';explore();return;
  case 'group':group=[...new Set(ISSUES.map(x=>x.group))][Number(a)];detail='';explore();return;
  case 'issue':showSheet(a);return;
@@ -35,14 +46,14 @@ async function action(cmd){
  case 'lock':allowCollect();if(!confirm('未送信の回答を含め、学生からの保存を締め切りますか？'))return;return sessionUpdate({stage:'locked',open:false,round:randomKey()});
  case 'unlock':if(!confirm('学生への結果表示を終了し、回答受付を再開しますか？編成をやり直してください。'))return;await sessionUpdate({stage:'collect',open:true});return;
  case 'support':allowCollect();return patchPerson(a,{supported:!people.find(p=>p.id===a).supported});
- case 'exclude':allowCollect();return patchPerson(a,{excluded:!people.find(p=>p.id===a).excluded});
+ case 'exclude':return toggleExcluded(a);
  case 'proxy':case 'person':{allowCollect();let p=op==='proxy'?people.find(p=>!p.owner):people.find(p=>p.id===a);if(!p)throw Error('空き参加券がありません');editPerson(p);return}
  case 'dismiss':$('dialog').close();return;
  case 'personSave':{allowCollect();let p=people.find(p=>p.id===a),r={...p,nick:$('pNick').value.trim()};for(let k of Object.keys(labels))r[k]=$('p_'+k).value;r.submitted=$('pSent').checked;r.progress=r.submitted?7:p.progress;let v=importAnswers(exportAnswers([r]))[0];delete v.id;delete v.num;v.linked=$('pLinked').value;v.owner=p.owner||'proxy';if(session.format===2){v.supported=true;v.updated=live?firebase.firestore.FieldValue.serverTimestamp():now()};await patchPerson(a,v);$('dialog').close();return}
  case 'generate':{if(live)throw Error('デモ専用です');allowCollect();let n=Number($('fakeN').value),empty=people.filter(p=>!p.owner);if(!Number.isInteger(n)||n<1||n>empty.length)throw Error('空き参加券は'+empty.length+'枚です');let vals=sample(n);mutate(d=>empty.slice(0,n).forEach((p,i)=>Object.assign(d.p[p.id],vals[i],{num:p.num,id:p.id,owner:'demo',states:Array(7).fill('ready'),updated:now()})));return}
- case 'match':case 'rematch':{allowPlan();let s=settings();if(op==='rematch'){$('seed').value=++s.seed}let partial=$('partial').checked,rows=listed().filter(p=>!p.excluded&&(partial||p.submitted));if(!rows.length)throw Error('編成対象がいません。途中の学生を含める設定も確認してください');let teams=arrange(rows,s.size,s.weights,s.seed);return savePlan({...s,partial,teams})}
+ case 'match':case 'rematch':{allowPlan();let s=settings();if(op==='rematch'){$('seed').value=++s.seed}let partial=$('partial').checked,rows=targets(partial);if(!rows.length)throw Error('編成対象がいません。途中の学生を含める設定も確認してください');let teams=arrange(rows,s.size,s.weights,s.seed);return savePlan({...s,partial,teams})}
  case 'move':case 'swap':{if(!offline)allowPlan();let ts=structuredClone(offline?offlineTeams:plan.teams),id=$('moveId').value,t=ts.find(x=>x.includes(id));if(op==='swap'){let other=$('swapId').value,group=ts.find(x=>x.includes(other)),i=t.indexOf(id),j=group.indexOf(other);t[i]=other;group[j]=id}else{let target=ts[Number($('target').value)-1];if(t===target)return;if(t.length<=1)throw Error('空のチームになる移動はできません');target.push(id);t.splice(t.indexOf(id),1)}if(offline){offlineTeams=ts;offlinePage();return}return savePlan({...plan,teams:ts})}
- case 'publish':{allowPlan();if(!plan?.teams?.length)throw Error('先に編成してください');let target=listed().filter(p=>!p.excluded&&(plan.partial||p.submitted)),ids=plan.teams.flat();if(ids.length!==target.length||new Set(ids).size!==target.length||target.some(p=>!ids.includes(p.id)))throw Error('参加者が変わりました。再編成してください');if(confirm(ids.length+'人の編成を確定し、学生に公開しますか？'))await publish();return}
+ case 'publish':{allowPlan();if(!plan?.teams?.length)throw Error('先に編成してください');let target=targets(plan.partial),ids=plan.teams.flat();if(ids.length!==target.length||new Set(ids).size!==target.length||target.some(p=>!ids.includes(p.id)))throw Error('参加者が変わりました。再編成してください');if(confirm(ids.length+'人の編成を確定し、学生に公開しますか？'))await publish();return}
  case 'answers':download(session.room+'-'+sid+'-answers.csv',exportAnswers(listed()));return;
  case 'teamscsv':{let ts=offline?offlineTeams:plan?.teams;if(!ts?.length)throw Error('先に編成してください');download((offline?'offline':session.room+'-'+sid)+'-teams.csv',exportTeams(ts,offline?offlineRows:people));return}
  case 'end':if(confirm('結果表示を終了して授業を閉じますか？'))await sessionUpdate({stage:'ended',open:false});return;
@@ -63,16 +74,18 @@ async function main(){
  if(sid)await openRoom(sid);else await roomMenu();return
  }
  if(!sid)throw Error('先生が配った授業用URLを開いてください');
- solo=!live&&params.has('solo');let token=location.hash.slice(1)||localStorage.getItem('SIM.join.'+live+sid)||'';
+ solo=!live&&params.has('solo');let token=location.hash.slice(1)||localValue('SIM.join.'+live+sid)||'';
  if(sharedGate()){
   let returning=false;
+  const known=localValue('SIM.join.'+live+sid);
   if(live&&user?.isAnonymous)returning=(await path('members',user.uid).get({source:'server'})).exists;
   else if(!live){let old=sessionStorage.getItem('demo.uid');returning=!!old&&Object.values(demo()?.p||{}).some(p=>p.owner===old)}
   if(returning){await joinShared(sharedGate(),'');return}
+  if(live&&known){screen(pane('以前の参加記録があります','<p>この端末に以前の登録が残っています。元のSafariのタブを開いてください。開けない場合は教室で先生に再参加の控えを見せ、元の番号で代理入力を依頼してください。</p>'+btn('参加情報を再確認','retryOpen')));return}
  }
 
- if(!sharedGate()&&token&&token===localStorage.getItem('SIM.join.'+live+sid)&&(live?user:sessionStorage.getItem('demo.uid'))){await join(token,'');return}
- screen(pane('授業に参加する','<p>関心や強みを授業のチーム編成に使います。教員は回答を確認できます。チームには共通項目だけを表示します。</p>'+(sharedGate()?'<h3>'+esc(roomNames[params.get('room')]||params.get('room')||'授業への参加')+'</h3><p>参加番号は自動で決まります。</p>':field('ticket','個別参加券（16桁）',token,'maxlength="16" autocomplete="off"'))+field('nick','ニックネーム（本名は不要です）','','maxlength="24"')+btn('授業に参加する','join','primary')));
+ if(!sharedGate()&&token&&token===localValue('SIM.join.'+live+sid)&&(live?user:sessionStorage.getItem('demo.uid'))){await join(token,'');return}
+ screen(pane('授業に参加する','<p>関心や強みを授業のチーム編成に使います。教員は回答を確認できます。チームには共通項目だけを表示します。</p>'+(sharedGate()?'<h3>'+esc(roomNames[params.get('room')]||params.get('room')||'授業への参加')+'</h3><p>参加番号は自動で決まります。</p>':field('ticket','個別参加券（16桁）',token,'maxlength="16" autocomplete="off"'))+field('nick','ニックネーム（本名は不要です）','','maxlength="24"')+(live&&sharedGate()?'<p>参加済みの方は、同じブラウザの元のタブを開いてください。QRスキャナー・プライベートブラウズを閉じると、元の参加番号を確認できないことがあります。</p><label><input type="checkbox" id="firstJoin">この授業には初めて参加します</label>':'')+btn('授業に参加する','join','primary')));
 }
-main().catch(e=>{screen(pane('接続の確認','<p>本番用の設定・授業URL・通信状態をご確認ください。</p>'+link('トップへ',location.pathname)));message(e.message)});
+main().catch(e=>{screen(pane('接続の確認','<p>本番用の設定・授業URL・通信状態をご確認ください。</p>'+btn('同じ授業の参加情報を再確認','retryOpen')));message(e.message)});
 
