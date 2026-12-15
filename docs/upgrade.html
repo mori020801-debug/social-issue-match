@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>公開環境の更新</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">公開環境の更新</h1>
+</header>
+<h1 id="social-issue-match-2.0-現在の公開環境を更新する">Social Issue
+Match 2.0　現在の公開環境を更新する</h1>
+<p>対象は <strong>mori020801-debug /
+social-issue-match</strong>。公開元は <strong>main の
+/(root)</strong>、Firebase は
+<strong>social-issue-match（Spark）</strong>
+です。配布したZIPから先生の本番環境には接続していません。</p>
+<h2 id="初期版を保存する">1　初期版を保存する</h2>
+<ol type="1">
+<li>GitHubのリポジトリで「Code」→「Download
+ZIP」。日付を付けてPCに保管してください。現在のmainの最新コミット番号も控えます。<strong>設定済みのconfig.jsはここに入っています。</strong></li>
+<li>Firebaseコンソールで対象プロジェクトの「Firestore
+Database」→「ルール」を開き、現在公開中のルール全文をテキストファイルに保存します。</li>
+<li>開催中の授業は終了まで待ちます。必要な授業の回答・編成結果は教員画面からCSVで保存してください。既存の授業を削除したり、教員UIDを再登録したりする作業はありません。</li>
+</ol>
+<h2 id="本番に反映する前に検証する">2　本番に反映する前に検証する</h2>
+<p>リポジトリのブランチ選択欄で main から <strong>v2-check</strong>
+を新規作成します。Pagesの公開元はmainのままにします。<strong>Social-Issue-Match-v2-update.zip</strong>
+をPCに展開し、v2-checkの「Add file」→「Upload
+files」に、展開したフォルダーの<strong>中身</strong>をアップロードします。index.html、store.jsなどがリポジトリの最上位に並び、data・docs・testsは同名の既存フォルダーに入る配置です。ファイル別一覧は
+<strong>CHANGES.txt</strong>
+にあります。config.jsは配布ZIPに含めていません。</p>
+<p>更新対象には <strong>.github/workflows/verify.yml</strong>
+もあります。隠しフォルダーがファイル選択時に見えない場合は、GitHubで同じパスにあるファイルを開き、鉛筆ボタンから同梱ファイルの内容に置き換えます。未作成なら「Create
+new
+file」で上記のパスを入力します。Actionsの実行を許可している公開リポジトリの標準ランナーを想定しています。</p>
+<p>「Actions」→「Classroom app verification」で v2-check
+の結果を見ます。ここでNodeの編成・参加試験、Firebase公式エミュレーターの権限試験、Chromiumの画面試験を実行する設定です。結果が赤ならログを保存し、初期版で授業を続けてください。公式エミュレーターと実ブラウザは納品時の開発環境では検証できていません。ローカルで再現するコマンドは開発説明にあります。</p>
+<h2
+id="先生が更新すると決めたときの順序">3　先生が更新すると決めたときの順序</h2>
+<ol type="1">
+<li><strong>先にFirestoreのルールだけを更新します。</strong>
+対象プロジェクトの「Firestore Database」→「ルール」。更新ZIP内の
+<strong>firestore.rules</strong>
+の全文を貼り付け、「公開」を押します。GitHubにこのファイルを置いただけではFirebaseのルールは変わりません。新ルールは形式情報のない旧授業の個別券方式を受け付けます。</li>
+<li><strong>次にアプリを更新します。</strong> GitHubの「Pull
+requests」→「New pull request」。base が main、compare が v2-check
+であることを確認し、Files changed に config.js
+が含まれていないことを確認します。内容を確認してマージします。既存の公開URLはそのままです。調整済みの現行ファイルと衝突した場合は、一律上書きを避け、差分を点検してください。</li>
+<li>Pagesの配信完了を待って、PCで再読み込みします。学生が旧タブを開いたままの場合も一度開き直します。新しい授業を作るのは、ルールと画面の両方が新しくなった後です。</li>
+</ol>
+<p><strong>変更しない設定</strong>　Spark、認証方式、teachersのUID、config.js、公開URL、Pagesの公開ブランチ。削除が必要な既存ファイル・授業データはありません。テストモードへの切り替え、有料契約、カード登録は不要です。</p>
+<h2 id="test-v2で確認する">4　TEST-V2で確認する</h2>
+<ol type="1">
+<li>教員ログイン→「授業一覧」。既存のWED2・THU1・THU2・TESTには「旧・参加券」と表示されます。新しい授業名を
+<strong>TEST-V2</strong>、上限を <strong>2</strong>
+にして作成します。</li>
+<li>「QRだけを大きく表示」を開きます。学生役2人が別々の端末・ブラウザで同じQRを読み、架空のニックネームで参加します。番号の重複がないこと、再読み込みで人数が増えないこと、3人目が登録できないことを確認します。別の試験用授業で受付を閉じ、空席があっても新規参加できないことも確認してください。</li>
+<li>教員が開始します。学生Aが「保存して待機」を押して
+<strong>1/2</strong>、見直して <strong>0/2</strong>、再完了して
+<strong>1/2</strong>
+になることを確認します。学生Bはタイマー終了まで操作せず、前ステップが2人完了と数えられないことを確認します。</li>
+<li>課題の詳細から関連課題を開き、選択して閉じ、一覧の位置を確認します。iPhoneのSafariで画面下端のボタン、選択数、残り30秒の案内を確認します。Android端末があればChromeでも同様に確認します。</li>
+<li>Aを一時的にオフラインにして選択し、教員に完了として届く前に端末保存表示が出ることを確認します。再接続して送信します。Bを除外して分母を確認し、復帰させます。締め切り、編成、確定・公開を操作し、自分のテーブルが表示され、タイマーが消えることを確認します。2人のテストでは少人数保護により特徴が空欄になることがあります。</li>
+<li>旧TESTの閲覧・CSV保存も確認します。実際の授業では
+<strong>WED2などの新規セッション</strong>
+を作成し、その回の新しい共通QRを投影してください。</li>
+</ol>
+<h2 id="問題が起きたとき">問題が起きたとき</h2>
+<p>まず新しい授業の受付を閉じます。旧版へ戻す場合は、<strong>先にGitHubでマージをRevertしPagesの配信を確かめ、その後に必要なら元のFirestoreルールを公開</strong>します。初期版では新形式の授業を開いて運用しません。旧授業を選ぶか、初期版で新規作成します。旧版に戻しても新形式の回答やセッションはFirestoreに残ります。必要なCSVは、可能なら切り戻し前に新しい画面から保存してください。</p>
+<p>授業当日に確認が終わらない場合は、現在動作確認済みの初期版を使うか、紙の回答用紙と
+<strong>offline.html</strong> を使えます。</p>
+</body>
+</html>
