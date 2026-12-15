@@ -1,12 +1,13 @@
 const catalog=new Map(ISSUES.map(i=>[i.id,i]));
 const clean=a=>(a||[]).filter(x=>x!==uncertain&&x!=="その他"&&x!=="探索中");
 const overlap=(a,b)=>a.filter(x=>b.includes(x)).length;
+const pairKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const links=new Map(RELATIONS.map(e=>[pairKey(e.a,e.b),e]));
 function related(a,b){
  if(a===b)return 1;
  let x=catalog.get(a),y=catalog.get(b);
  if(!x||!y)return 0;
- if(x.related.includes(b)||y.related.includes(a))return .72;
- return Math.max(Math.min(.63,.43*overlap(x.tags,y.tags)),x.group===y.group?.16:0);
+ return links.get(pairKey(a,b))?.weight??(x.group===y.group?.12:0);
 }
 function mapped(p){return p.linked&&catalog.has(p.linked)?{...p,issues:p.issues.map(x=>x==='その他'?p.linked:x)}:p}
 function interest(a,b,topOnly=false){
@@ -20,6 +21,7 @@ function interest(a,b,topOnly=false){
 function rng(seed){let n=Number(seed)>>>0;return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)}
 function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function sample(n,seed=13){let r=rng(seed);return Array.from({length:n},(_,i)=>{let p={...blank(),id:'D'+(i+1),num:i+1,nick:'学生'+(i+1),submitted:true,progress:7};for(let k of Object.keys(caps)){let opts=k==='issues'?ISSUES.map(x=>x.id):O[k==='tryRole'?'role':k];p[k]=shuffle(opts,r).slice(0,1+Math.floor(r()*Math.min(3,caps[k])))}return p})}
+function enough(scores){return scores.some(x=>x>=.60)||scores.filter(x=>x>=.38).length>=2}
 function evaluator(rows,w){
  rows=rows.map(mapped);
  const pairs=rows.map(a=>rows.map(b=>interest(a,b)));
@@ -35,7 +37,7 @@ function evaluator(rows,w){
  let roles=avg(['can','role','tryRole'].map(variation).filter(x=>x!==null));
  let styles=[];for(let i=0;i<5;i++){let v=members.map(p=>p.style[i]).filter(x=>x>0);if(v.length>1)styles.push(1-(Math.max(...v)-Math.min(...v))/4)}
  let parts=[.67*avg(best)+.33*cohesion,.91*roles+.06*common('will')+.03*avg(styles),.65*common('approach')+.35*(variation('approach')??.5),common('value')];
- const low=measured.filter(i=>rows[i].issues.slice(0,3).some(x=>catalog.has(x))&&!measured.some(j=>i!==j&&wishes[i][j]>=.34)).length;
+ const low=measured.filter(i=>rows[i].issues.slice(0,3).some(x=>catalog.has(x))&&!enough(measured.filter(j=>i!==j).map(j=>wishes[i][j]))).length;
  return {low,quality:parts.reduce((s,x,i)=>s+x*w[i],0)/(w.reduce((s,x)=>s+x,0)||1),best,cohesion,roles};
  }
  return stats;
@@ -62,8 +64,15 @@ function summary(m){
  m=m.map(mapped);
  function repeated(fn){let counts=new Map;for(let p of m)for(let v of new Set(fn(p)))counts.set(v,(counts.get(v)||0)+1);return m.length<4?[]:[...counts].filter(x=>x[1]>=Math.max(2,Math.ceil(m.length/2))).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,5)}
  let interests=repeated(p=>p.issues.filter(x=>catalog.has(x))).map(x=>catalog.get(x).name);
- let tags=repeated(p=>p.issues.flatMap(x=>catalog.get(x)?.tags||[]));
- return {size:m.length,interests,strengths:repeated(p=>[...clean(p.can),...clean(p.role)]),values:repeated(p=>clean(p.value)),reason:tags.length?'複数の回答に「'+tags.join('・')+'」という接点があります。':'各自の関心を紹介し、接点を探しましょう。',theme:tags.length?'「'+tags[0]+'」をめぐる身近な困りごとを調べよう':'対話しながらテーマを決めましょう。'};
+ const counts=new Map();for(const p of m)for(const id of new Set(p.issues))counts.set(id,(counts.get(id)||0)+1);
+ let candidates=m.length<4?[]:RELATIONS.filter(e=>(counts.get(e.a)||0)>=2&&(counts.get(e.b)||0)>=2)
+  .map(e=>({e,coverage:m.filter(p=>p.issues.includes(e.a)||p.issues.includes(e.b)).length}))
+  .filter(x=>x.coverage>=Math.ceil(m.length*.66)).sort((a,b)=>b.coverage-a.coverage||b.e.weight-a.e.weight);
+ let best=candidates[0]?.e,common=interests[0];
+ return {size:m.length,interests,strengths:repeated(p=>[...clean(p.can),...clean(p.role)]),values:repeated(p=>clean(p.value)),
+ reason:best?best.reason+'。':common?'複数の人が「'+common+'」を選びました。':'関心を一つずつ紹介して、接点を探しましょう。',
+ theme:best?best.theme:common?'「'+common+'」が身近に現れる場面を調べる':'テーマは最初の対話で一緒に決めましょう。'};
+
 }
 function phase(s,now){let i=s.step,end=s.end;if(s.paused||i<0||i>6)return {i,left:s.paused?s.left:0};while(i<=6&&now>=end){i++;if(i<=6)end+=s.durations[i]*1000}return {i,left:Math.max(0,end-now)}}
 

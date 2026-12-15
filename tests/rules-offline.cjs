@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const rules=fs.readFileSync(path.join(__dirname,'../firestore.rules'),'utf8');
 function translate(x){
- return x.replace(/\/databases\/\$\(database\)\/documents\/[\w/$.()]+/g,p=>{
+ return x.replace(/root\(\)\.get\('([a-z]+)',([^)]*)\)/g,'(root().$1??$2)').replace('existsAfter(','afterExists(').replace(/\/databases\/\$\(database\)\/documents\/[\w/$.()]+/g,p=>{
  // Match path segments only; trailing parentheses belong to the calling function.
  let found=p.match(/^\/databases\/\$\(database\)\/documents\/((?:(?:\$\([\w.]+\)|[A-Za-z0-9_]+)(?:\/(?=\$|[A-Za-z0-9_])|(?=\)|$)))+)/);
  if(!found)throw Error('Path syntax '+p);
@@ -22,9 +22,9 @@ let count=0;
 function check(expected,uid,method,target,data={},batch={}){
  let parts=target.split('/'),sub=parts.length===2?'/'+parts[0]+'/{'+(parts[0]==='sessions'?'s':'id')+'}':'/'+parts[2]+'/{'+(parts[2]==='members'?'u':'k')+'}',block=blocks.get(sub);assert.ok(block,sub);
  let cond=[...block.matchAll(/allow ([\w,]+): if ([\s\S]*?);/g)].filter(m=>m[1].split(',').some(k=>k===method||k==='read'&&['get','list'].includes(method)||k==='write'&&['create','update','delete'].includes(method))).map(m=>'('+translate(m[2])+')');
- let fixture=JSON.stringify({s:parts[1],id:parts[1],k:parts[3],u:parts[3],request:{auth:uid?{uid}:null,time:42,resource:{data}},resource:{data:records[target]},records,after:{...records,...batch}});
+ let fixture=JSON.stringify({s:parts[1],id:parts[1],k:parts[3],u:parts[3],request:{auth:uid?{uid,token:{firebase:{sign_in_provider:'anonymous'}}}:null,time:42,resource:{data}},resource:{data:records[target]},records,after:{...records,...batch}});
  let script='const {s,id,k,u,request,resource,records,after}='+fixture+';'+
- 'const exists=k=>Object.hasOwn(records,k),get=k=>({data:records[k]}),getAfter=k=>({data:after[k]});const isType=(x,t)=>t==="int"?Number.isInteger(x):t==="list"?Array.isArray(x):typeof x===(t==="bool"?"boolean":t); const diff=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])); Array.prototype.hasOnly=function(a){return this.every(x=>a.includes(x))};Array.prototype.toSet=function(){return [...new Set(this)]};Array.prototype.size=String.prototype.size=function(){return this.length};'+
+ 'const afterExists=k=>!!after[k],exists=k=>Object.hasOwn(records,k),get=k=>({data:records[k]}),getAfter=k=>({data:after[k]});const isType=(x,t)=>t==="int"?Number.isInteger(x):t==="list"?Array.isArray(x):typeof x===(t==="bool"?"boolean":t); const diff=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])); Array.prototype.hasAny=function(a){return this.some(x=>a.includes(x))};Array.prototype.hasOnly=function(a){return this.every(x=>a.includes(x))};Array.prototype.toSet=function(){return [...new Set(this)]};Array.prototype.size=String.prototype.size=function(){return this.length};'+
  fns(root)+(parts[0]==='sessions'?fns(session):'')+(block===session?'':fns(block))+';Boolean('+ (cond.join('||')||'false') +')';
  let actual=vm.runInNewContext(script);
  assert.equal(actual,expected,uid+' '+method+' '+target);count++;
@@ -37,4 +37,14 @@ check(false,'v','update',slot,{...claimed,owner:'v'});check(true,'u','get','sess
 check(true,'u','update',slot,{...claimed,issues:['Q01']});check(false,'u','update',slot,{...claimed,owner:'t'});check(false,'u','update',slot,{...claimed,excluded:true});check(false,'u','update',slot,{...claimed,issues:['x']});check(false,'u','update',slot,{...claimed,issues:['Q01','Q02','Q03','Q04','Q05','Q06']});check(false,'u','update',slot,{...claimed,style:[1,2,3,4,9]});check(false,'u','update',slot,{...claimed,other:'x'.repeat(81)});check(false,'u','update',base+'slots/'+other,{...empty,issues:['Q01']});
 check(false,'u','get',base+'results/'+token);check(false,'u','get',base+'private/plan');check(false,'u','update','sessions/A',{stage:'published'});check(true,'t','update','sessions/A',{stage:'published'});check(true,'t','list',slot);check(true,'t','create',base+'private/plan',{});
 records['sessions/A'].stage='published';check(true,'u','get',base+'results/'+token);check(false,'u','get',base+'results/'+other);check(false,'u','update',slot,{...claimed,issues:['Q01']});
+const gate='1234567890abcdef0123456789abcdef', free=base+'invites/'+gate+'/free/'+token;
+records['sessions/A']={format:2,stage:'collect',open:true,invite:gate};records[slot]={...empty};delete records[user];records[free]={num:1};
+let member2={...member,gate},change={[slot]:claimed,[user]:member2,[free]:null};
+check(false,'u','create',user,member,batch);check(false,'u','create',user,{...member2,gate:'invalid'},change);
+check(false,'u','create',user,member2,{[slot]:claimed,[user]:member2});check(true,'u','create',user,member2,change);
+Object.assign(records,change);
+let answer={...claimed,states:['ready','saved','new','new','new','new','new'],updated:42};
+check(true,'u','update',slot,answer);check(false,'u','update',slot,{...answer,states:['ready']});check(false,'u','update',slot,{...answer,updated:1});
+records[slot]={...claimed,excluded:true};check(false,'u','update',slot,{...answer,excluded:true});
+records['sessions/A'].stage='published';check(false,'u','get',base+'results/'+token);
 console.log('PASS '+count+' offline rules predicate cases (not the official emulator).');

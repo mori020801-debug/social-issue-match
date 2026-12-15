@@ -10,13 +10,23 @@ service cloud.firestore {
    function member(){ return /databases/$(database)/documents/sessions/$(s)/members/$(request.auth.uid); }
    function mine(k){ return signed() && exists(member()) && get(member()).data.slot == k; }
    function open(){ return root().open && root().stage == 'collect'; }
+   function shared(){return root().get('format',1)==2;}
+   function available(g,k){return /databases/$(database)/documents/sessions/$(s)/invites/$(g)/free/$(k);}
+   function eligible(k){return !get(/databases/$(database)/documents/sessions/$(s)/slots/$(k)).data.excluded;}
    allow get: if (signed() && exists(member())) || admin();
    allow list,write: if admin();
+   match /invites/{g}/free/{seat} {
+    allow get,list: if admin() || (signed() && open() && root().get('invite','')==g);
+    allow create,update: if admin();
+    allow delete: if admin() || (signed() && open() && root().invite==g && !exists(member()) && getAfter(member()).data.slot==seat && getAfter(member()).data.gate==g);
+   }
    match /members/{u} {
     allow get: if admin() || (signed() && request.auth.uid == u);
     allow list,delete: if admin();
     allow create: if signed() && request.auth.uid == u && open()
-     && request.resource.data.keys().hasOnly(['slot','clock'])
+     && ((!shared() && request.resource.data.keys().hasOnly(['slot','clock'])) ||
+      (shared() && request.auth.token.firebase.sign_in_provider=='anonymous' && request.resource.data.keys().hasOnly(['slot','clock','gate']) && request.resource.data.gate==root().invite
+       && exists(available(root().invite,request.resource.data.slot)) && !existsAfter(available(root().invite,request.resource.data.slot))))
      && request.resource.data.slot is string && request.resource.data.slot.matches('[0-9a-f]{16}')
      && request.resource.data.clock == request.time
      && getAfter(/databases/$(database)/documents/sessions/$(s)/slots/$(request.resource.data.slot)).data.owner == u;
@@ -30,7 +40,7 @@ service cloud.firestore {
      && opt(d.issues,5) && opt(d.approach,3) && opt(d.value,5) && opt(d.will,3) && opt(d.can,3) && opt(d.role,2) && opt(d.tryRole,2)
      && d.style is list && d.style.size()==5 && axis(d.style[0]) && axis(d.style[1]) && axis(d.style[2]) && axis(d.style[3]) && axis(d.style[4])
      && d.submitted is bool && d.progress is int && d.progress>=0 && d.progress<=7
-     && vocabulary(d);
+     && (!shared() || (d.states is list && d.states.size()==7 && d.states.hasOnly(['new','editing','saved','ready','timeout','skipped']) && d.updated==request.time)) && vocabulary(d);
     }
     function vocabulary(d){return d.issues.hasOnly(["Q01", "Q02", "Q03", "Q04", "Q05", "Q06", "Q07", "Q08", "Q09", "Q10", "Q11", "Q12", "Q13", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q21", "Q22", "Q23", "Q24", "Q25", "Q26", "Q27", "Q28", "Q29", "Q30", "Q31", "Q32", "Q33", "Q34", "Q35", "Q36", "Q37", "Q38", "Q39", "Q40", "Q41", "Q42", "Q43", "Q44", "Q45", "Q46", "Q47", "Q48", "Q49", "Q50", "Q51", "Q52", "Q53", "Q54", "Q55", "Q56", "Q57", "Q58", "Q59", "Q60", "Q61", "Q62", "Q63", "Q64", "Q65", "Q66", "Q67", "Q68", "Q69", "Q70", "Q71", "Q72", "Q73", "Q74", "Q75", "Q76", "Q77", "Q78", "Q79", "Q80", "探索中", "その他"]) &&
      d.approach.hasOnly(["直接支援", "情報発信・啓発", "調査・研究", "交流・居場所づくり", "イベント・体験", "寄付・資金調達", "制度・仕組みの改善", "商品・サービス開発", "趣味・文化・スポーツ", "人や組織をつなぐ", "まだわからない"]) &&
@@ -46,10 +56,11 @@ service cloud.firestore {
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner','nick'])
       && short(request.resource.data.nick,24) && getAfter(member()).data.slot == k)
      || (resource.data.owner == request.auth.uid && !resource.data.excluded && root().stage == 'collect'
+      && (shared() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['states','updated']))
       && !resource.data.submitted && valid(request.resource.data)
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick','issues','approach','value','will','can','role','tryRole','style','other','willText','canText','progress','submitted'])))) || admin();
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick','issues','approach','value','will','can','role','tryRole','style','other','willText','canText','progress','submitted','states','updated'])))) || admin();
    }
-   match /results/{k} {allow get: if admin() || (mine(k) && root().stage=='published'); allow list,write: if admin();}
+   match /results/{k} {allow get: if admin() || (mine(k) && eligible(k) && root().stage=='published'); allow list,write: if admin();}
    match /private/{k} {allow read,write: if admin();}
   }
  }

@@ -6,11 +6,13 @@ with sync_playwright() as driver:
  browser=driver.chromium.launch(executable_path=os.getenv("CHROMIUM") or None,args=["--no-sandbox"])
  ctx=browser.new_context(viewport={"width":390,"height":844})
  errors=[];p=ctx.new_page();p.on("pageerror",lambda e:errors.append(str(e)))
- def button(p,name):return p.get_by_role("button",name=name,exact=True)
+ def button(p,name):return p.get_by_role("button",name=re.compile("^"+re.escape(name)+"(?:$|\\s)"))
  def click(p,name):button(p,name).click(timeout=4000)
- p.goto(base);click(p,"学生として体験");p.locator("#nick").fill("架空A");click(p,"参加する");click(p,"保存して次へ")
+ p.goto(base);click(p,"学生として体験");p.locator("#nick").fill("架空A");click(p,"授業に参加する");click(p,"保存して次へ")
+ for width in (320,375,390,430):
+  p.set_viewport_size({"width":width,"height":700});assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
  p.locator("#search").fill("子どもの貧困");click(p,"子どもの貧困");click(p,"この課題を選ぶ");p.reload()
- assert "第1希望" in p.locator("#selected").inner_text()
+ p.locator("#countPick").click();assert "第1希望" in p.locator("dialog").inner_text();click(p,"閉じる")
  click(p,"保存して次へ")
  for x in ["直接支援","情報発信・啓発","調査・研究","イベント・体験"]:click(p,x)
  assert "最大3" in p.locator("#notice").inner_text()
@@ -19,7 +21,7 @@ with sync_playwright() as driver:
  click(p,"価値観を修正");click(p,"信頼");click(p,"確認画面に戻る");assert "信頼" in p.locator("main").inner_text()
  click(p,"確認して回答を送信");assert "回答を受け付けました" in p.locator("main").inner_text()
  sid=p.evaluate("sid");a=ctx.new_page();a.on("pageerror",lambda e:errors.append(str(e)));a.on("dialog",lambda d:d.accept())
- a.goto(base+"?mode=demo&view=teacher&s="+sid);click(a,"回答を締め切る");click(a,"自動編成を実行");click(a,"確認して確定・公開");p.get_by_text("1番テーブルへ").wait_for()
+ a.goto(base+"?mode=demo&view=teacher&s="+sid);click(a,"回答を締め切る");click(a,"自動編成を実行");click(a,"確認して確定・公開");p.get_by_text("1番テーブルへ").wait_for();assert not p.locator("#clock").count()
  click(a,"授業一覧");click(a,"水曜日2限を作成");click(a,"架空の回答を追加");click(a,"回答開始");click(a,"＋30秒");click(a,"一時停止／再開");assert a.evaluate("session.paused");click(a,"一時停止／再開");click(a,"次のステップ");assert a.evaluate("current().i")==1
  click(a,"回答を締め切る");click(a,"自動編成を実行");a.get_by_text("学生の移動・交換").click();a.locator("#swapId").select_option(index=8);click(a,"交換");assert a.evaluate("new Set(plan.teams.flat()).size")==60
  assert a.evaluate("document.documentElement.scrollWidth <= innerWidth");a.goto(base+"?view=offline");click(a,"架空の60人で試す");click(a,"チーム編成")
