@@ -2,7 +2,7 @@ name: Classroom app verification
 on:
   workflow_dispatch:
   push:
-    branches: [v2-check]
+    branches: [v2.1-check, v2-check]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: node tests/matching.cjs && node tests/session.cjs && node tests/admission.cjs && node tests/rules-offline.cjs
+      - run: python tests/catalog21.py
       - run: npm --prefix tests install --no-audit --no-fund
       - run: npm --prefix tests run rules
       - run: pip install playwright==1.55.0
@@ -26,3 +27,4 @@ jobs:
       - run: |
           python -m http.server 8765 --bind 127.0.0.1 &
           python tests/browser.py
+          tests/node_modules/.bin/firebase emulators:exec --config firebase.test.json --only auth,firestore --project demo-social-issue-match "python tests/live-browser.py"

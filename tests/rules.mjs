@@ -36,6 +36,14 @@ try{
  await assertSucceeds(updateDoc(doc(admin,v),{open:false}));await assertFails(shared(b,'b',tokenB));
  await assertSucceeds(updateDoc(doc(admin,v+'/slots/'+tokenA),{excluded:true}));
  await assertFails(updateDoc(doc(a,v+'/slots/'+tokenA),save));await assertSucceeds(updateDoc(doc(admin,v),{stage:'published'}));await assertFails(getDoc(doc(a,v+'/results/'+tokenA)));
- console.log('PASS Firestore Rules regression suite');
+ // A fresh anonymous browser cannot look up the old member, list answers,
+ // transfer ownership or claim the existing seat, even with its public classroom number.
+ const returning=env.authenticatedContext('new-device',{firebase:{sign_in_provider:'anonymous'}}).firestore();
+ await assertFails(getDoc(doc(returning,v+'/members/a')));
+ await assertFails(getDocs(collection(returning,v+'/slots')));
+ await assertFails(getDoc(doc(returning,v+'/slots/'+tokenA)));
+ await assertFails(updateDoc(doc(returning,v+'/slots/'+tokenA),{owner:'new-device'}));
+ await assertFails(setDoc(doc(returning,v+'/members/new-device'),{slot:tokenA,clock:serverTimestamp(),gate}));
+ console.log('PASS Firestore Rules regression suite including new-device isolation');
 }finally{await env.cleanup()}
 
