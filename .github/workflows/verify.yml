@@ -2,7 +2,7 @@ name: Classroom app verification
 on:
   workflow_dispatch:
   push:
-    branches: [v2.1-check, v2-check]
+    branches: [v2.2-check, v2.1-check, v2-check]
 permissions:
   contents: read
 jobs:
